@@ -9,7 +9,7 @@ import java.time.Duration;
 class LimitedPasswordEncoder implements PasswordEncoder {
 
     private final PasswordEncoder delegate;
-    private final Gate gate = new Gate(Math.max(2, Runtime.getRuntime().availableProcessors() - 1), Duration.ofSeconds(5));
+    private final Gate gate = new Gate(Math.max(2, Runtime.getRuntime().availableProcessors() - 1), 20, Duration.ofSeconds(5));
 
     LimitedPasswordEncoder(PasswordEncoder delegate) {
         this.delegate = delegate;

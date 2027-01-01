@@ -39,9 +39,9 @@ public class ImageStorage {
     private static final Duration MAX_WAIT = Duration.ofSeconds(10);
 
     private final Path root;
-    private final Gate decoding = new Gate(MAX_CONCURRENT_DECODES, MAX_WAIT);
+    private final Gate decoding = new Gate(MAX_CONCURRENT_DECODES, 20, MAX_WAIT);
     /** Kullanıcı başına tek iş: biri art arda yüklerken sıranın tamamını tutamaz. Kullanıcılar sabit sayıda kapıya dağılır. */
-    private final Gate[] userGates = Stream.generate(() -> new Gate(1, MAX_WAIT)).limit(USER_GATES).toArray(Gate[]::new);
+    private final Gate[] userGates = Stream.generate(() -> new Gate(1, 2, MAX_WAIT)).limit(USER_GATES).toArray(Gate[]::new);
 
     /**
      * @param thumbName küçük sürümün dosyası; avatarın kendisi küçük olduğundan onda null
