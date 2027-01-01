@@ -10,6 +10,6 @@ import java.util.List;
 
 @Document("movies")
 public record Movie(@Id String id, String title, String titleKey, String description, LocalDate releaseDate, double rating,
-                    String trailerUrl, String posterImage, Theme theme, List<String> genreIds,
+                    String trailerUrl, String posterImage, String posterThumb, Theme theme, List<String> genreIds,
                     List<String> languageIds, List<String> actorIds, Instant createdAt) {
 }

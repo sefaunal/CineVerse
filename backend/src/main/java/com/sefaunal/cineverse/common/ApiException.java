@@ -55,10 +55,10 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, detail, Map.of());
     }
 
-    public static ApiException tooManyAttempts(Duration retryAfter) {
+    public static ApiException tooMany(String reason, Duration retryAfter) {
         long minutes = Math.ceilDiv(retryAfter.toSeconds() + 1, 60);
         return new ApiException(HttpStatus.TOO_MANY_REQUESTS,
-                "Çok fazla hatalı parola denemesi. " + minutes + " dakika sonra tekrar deneyin.", Map.of(), retryAfter);
+                reason + " " + minutes + " dakika sonra tekrar deneyin.", Map.of(), retryAfter);
     }
 
     public static ApiException busy(Duration retryAfter) {

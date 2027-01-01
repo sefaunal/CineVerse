@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { clearDrafts } from '~/utils/commentDraft'
+
 definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Hesabım', robots: 'noindex' })
 
@@ -6,11 +8,13 @@ const api = useApi()
 const me = useMe()
 // Oturum düşerse me boşalır; sayfa giriş ekranına geçene kadar son bilgiler kalır.
 const user = ref(me.value!)
+/** Çıkış ve hesap kapatma ana sayfaya gider; aşağıdaki izleyici araya girip girişe yönlendirmesin. */
+let leaving = false
 watch(me, (value) => {
   if (value) {
     user.value = value
   }
-  else {
+  else if (!leaving) {
     void navigateTo('/giris')
   }
 })
@@ -66,6 +70,8 @@ async function closeAccount() {
     return true
   })
   if (done) {
+    leaving = true
+    clearDrafts()
     await navigateTo('/')
     me.value = null
   }
@@ -77,6 +83,8 @@ async function logout() {
     return true
   })
   if (done) {
+    leaving = true
+    clearDrafts()
     await navigateTo('/')
     me.value = null
   }
@@ -111,14 +119,14 @@ async function logout() {
         </div>
         <FormMessage class="mb-4" :message="avatarForm.message" />
         <p role="status" class="font-semibold" :class="saved.avatar && 'mb-4'">{{ saved.avatar }}</p>
-        <form class="grid gap-4" novalidate @submit.prevent="saveProfile">
+        <form class="grid gap-4" method="post" novalidate @submit.prevent="saveProfile">
           <FormField v-model="profile.firstName" label="Ad" autocomplete="given-name" maxlength="75" :error="profileForm.errors.firstName" />
           <FormField v-model="profile.lastName" label="Soyad" autocomplete="family-name" maxlength="75" :error="profileForm.errors.lastName" />
           <FormField v-model="profile.email" label="E-posta" type="email" autocomplete="email" maxlength="75" :error="profileForm.errors.email" />
           <FormField v-model="profile.password" label="Onay için parolan" type="password" autocomplete="current-password" :error="profileForm.errors.password" />
           <FormMessage :message="Object.keys(profileForm.errors).length ? '' : profileForm.message" />
           <div class="flex flex-wrap items-center gap-4">
-            <button type="submit" class="btn btn-accent" :disabled="profileForm.pending">Bilgileri kaydet</button>
+            <button type="submit" class="btn btn-accent" :disabled="profileForm.blocked">Bilgileri kaydet</button>
             <p role="status" class="font-semibold">{{ saved.profile }}</p>
           </div>
         </form>
@@ -127,13 +135,13 @@ async function logout() {
       <div class="grid content-start gap-14">
         <section aria-labelledby="password-title">
           <h2 id="password-title" class="display mb-5 text-5xl leading-none">Parola</h2>
-          <form class="grid gap-4" novalidate @submit.prevent="savePassword">
+          <form class="grid gap-4" method="post" novalidate @submit.prevent="savePassword">
             <input type="text" :value="user.username" autocomplete="username" hidden>
             <FormField v-model="passwords.currentPassword" label="Mevcut parola" type="password" autocomplete="current-password" :error="passwordForm.errors.currentPassword" />
             <FormField v-model="passwords.newPassword" label="Yeni parola" type="password" autocomplete="new-password" hint="En az 8 karakter" :error="passwordForm.errors.newPassword" />
             <FormMessage :message="Object.keys(passwordForm.errors).length ? '' : passwordForm.message" />
             <div class="flex flex-wrap items-center gap-4">
-              <button type="submit" class="btn btn-accent" :disabled="passwordForm.pending">Parolayı değiştir</button>
+              <button type="submit" class="btn btn-accent" :disabled="passwordForm.blocked">Parolayı değiştir</button>
               <p role="status" class="font-semibold">{{ saved.password }}</p>
             </div>
           </form>

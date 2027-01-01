@@ -34,7 +34,7 @@ class MovieAssembler {
         Map<String, Term> languages = terms(Taxonomy.LANGUAGE, movies, Movie::languageIds);
         return movies.stream()
                 .map(movie -> new MovieCard(movie.id(), movie.title(), movie.description(), movie.releaseDate(),
-                        movie.rating(), ImageUrls.of(movie.posterImage()), movie.theme(),
+                        movie.rating(), ImageUrls.of(movie.posterImage()), ImageUrls.of(movie.posterThumb()), movie.theme(),
                         resolve(movie.genreIds(), genres, TermResponse::of),
                         resolve(movie.languageIds(), languages, TermResponse::of)))
                 .toList();
@@ -44,7 +44,7 @@ class MovieAssembler {
         MovieCard card = cards(List.of(movie)).getFirst();
         Map<String, Actor> cast = byId(actors.findAll(movie.actorIds()), Actor::id);
         return new MovieDetail(card.id(), card.title(), card.description(), card.releaseDate(), card.rating(),
-                card.posterUrl(), card.theme(), card.genres(), card.languages(), movie.trailerUrl(),
+                card.posterUrl(), card.posterThumbUrl(), card.theme(), card.genres(), card.languages(), movie.trailerUrl(),
                 resolve(movie.actorIds(), cast, ActorResponse::of));
     }
 

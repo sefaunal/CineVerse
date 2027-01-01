@@ -7,5 +7,5 @@ import java.time.LocalDate;
 import java.util.List;
 
 record MovieCard(String id, String title, String description, LocalDate releaseDate, double rating, String posterUrl,
-                 Theme theme, List<TermResponse> genres, List<TermResponse> languages) {
+                 String posterThumbUrl, Theme theme, List<TermResponse> genres, List<TermResponse> languages) {
 }

@@ -112,7 +112,7 @@ class MovieService {
         StoredImage image = images.store(poster);
         return images.keepIfSaved(image, () -> saveReferencing(request, () -> mongo.insert(new Movie(null, request.title(), Keys.ofName(request.title()),
                 request.description(), request.releaseDate(), request.rating().doubleValue(), request.trailerUrl(), image.fileName(),
-                ThemeExtractor.extract(image.preview()), request.genreIds(), request.languageIds(), request.actorIds(),
+                image.thumbName(), ThemeExtractor.extract(image.preview()), request.genreIds(), request.languageIds(), request.actorIds(),
                 Instant.now().truncatedTo(ChronoUnit.MILLIS)))));
     }
 
@@ -132,7 +132,9 @@ class MovieService {
         StoredImage image = ImageStorage.isMissing(poster) ? null : images.store(poster);
         Movie previous = images.keepIfSaved(image, () -> {
             if (image != null) {
-                update.set("posterImage", image.fileName()).set("theme", ThemeExtractor.extract(image.preview()));
+                update.set("posterImage", image.fileName())
+                        .set("posterThumb", image.thumbName())
+                        .set("theme", ThemeExtractor.extract(image.preview()));
             }
             Movie old = saveReferencing(request, () -> mongo.findAndModify(byId(id), update, Movie.class));
             if (old == null) {
@@ -141,7 +143,7 @@ class MovieService {
             return old;
         });
         if (image != null) {
-            images.delete(previous.posterImage());
+            images.delete(previous.posterImage(), previous.posterThumb());
         }
         return get(id);
     }
@@ -152,7 +154,7 @@ class MovieService {
             throw movieNotFound();
         }
         comments.deleteByMovie(id);
-        images.delete(deleted.posterImage());
+        images.delete(deleted.posterImage(), deleted.posterThumb());
     }
 
     private <T> T saveReferencing(MovieRequest request, Supplier<T> save) {

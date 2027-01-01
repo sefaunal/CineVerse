@@ -35,21 +35,25 @@ import java.util.concurrent.atomic.AtomicReference;
 @RequestMapping("/api/v1/auth")
 class AuthController {
 
+    private static final String WRONG_CREDENTIALS = "Kullanıcı adı ya da parola hatalı.";
+
     private final UserService users;
     private final AuthenticationManager authenticationManager;
     private final SessionAuthenticationStrategy sessionStrategy;
     private final UserSessions sessions;
     private final PasswordAttempts attempts;
+    private final RegistrationLimit registrations;
     private final TokenBasedRememberMeServices rememberMe;
 
     AuthController(UserService users, AuthenticationManager authenticationManager,
                    SessionAuthenticationStrategy sessionStrategy, UserSessions sessions, PasswordAttempts attempts,
-                   TokenBasedRememberMeServices rememberMe) {
+                   RegistrationLimit registrations, TokenBasedRememberMeServices rememberMe) {
         this.users = users;
         this.authenticationManager = authenticationManager;
         this.sessionStrategy = sessionStrategy;
         this.sessions = sessions;
         this.attempts = attempts;
+        this.registrations = registrations;
         this.rememberMe = rememberMe;
     }
 
@@ -82,8 +86,8 @@ class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    UserMe register(@Valid @RequestBody RegisterRequest request) {
-        return UserMe.of(users.register(request));
+    UserMe register(@Valid @RequestBody RegisterRequest registration, HttpServletRequest request) {
+        return UserMe.of(registrations.register(request.getRemoteAddr(), () -> users.register(registration)));
     }
 
     @PostMapping("/login")
@@ -114,8 +118,13 @@ class AuthController {
             }
         });
         if (!correct) {
-            throw ApiException.unauthorized("Kullanıcı adı ya da parola hatalı.");
+            throw ApiException.unauthorized(WRONG_CREDENTIALS);
         }
-        return users.get(verified.get().id());
+        User user = users.get(verified.get().id());
+        // Parola denetlendikten sonra değiştiyse eski parolayla yeni sürüm oturumu açılmasın.
+        if (user.credentialsVersion() != verified.get().credentialsVersion()) {
+            throw ApiException.unauthorized(WRONG_CREDENTIALS);
+        }
+        return user;
     }
 }

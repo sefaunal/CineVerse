@@ -13,7 +13,8 @@
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "test": "vitest run --dir tests/unit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:stack": "tests/e2e/run.sh"
   },
   "dependencies": {
     "@fontsource-variable/big-shoulders-display": "6.0.2",
@@ -22,6 +23,7 @@
     "vue": "3.5.49"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",

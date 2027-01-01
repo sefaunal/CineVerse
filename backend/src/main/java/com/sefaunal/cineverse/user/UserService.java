@@ -97,7 +97,9 @@ public class UserService {
             }
             return old;
         });
-        images.delete(previous.avatarImage());
+        if (previous.avatarImage() != null) {
+            images.delete(previous.avatarImage());
+        }
         return get(id);
     }
 

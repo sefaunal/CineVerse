@@ -93,7 +93,7 @@ async function remove() {
     <PagerNav :page="page" :total-pages="actors.totalPages" @change="goTo" />
 
     <template #editor>
-      <form class="grid gap-4" novalidate @submit.prevent="save">
+      <form class="grid gap-4" method="post" novalidate @submit.prevent="save">
         <h2 class="display text-5xl leading-none wrap-anywhere">{{ actor?.name ?? 'Yeni oyuncu' }}</h2>
         <ImageInput v-model="image" :label="actor?.photoUrl ? 'Fotoğrafı değiştir' : 'Fotoğraf seç'" :current-url="actor?.photoUrl ?? null" shape="aspect-4/5" :error="form.errors.image" />
         <FormField v-model="name" label="Ad soyad" maxlength="150" required :error="form.errors.name" />
@@ -110,7 +110,7 @@ async function remove() {
         <FormMessage :message="form.message" />
         <p role="status" class="font-semibold">{{ notice }}</p>
         <div class="flex flex-wrap gap-2.5">
-          <button type="submit" class="btn btn-ink" :disabled="form.pending">{{ form.pending ? 'Kaydediliyor' : 'Kaydet' }}</button>
+          <button type="submit" class="btn btn-ink" :disabled="form.blocked">{{ form.pending ? 'Kaydediliyor' : 'Kaydet' }}</button>
           <button type="button" class="btn btn-line" @click="edit(actor)">Geri al</button>
           <button v-if="actor" type="button" class="btn btn-line" @click="confirming = true">Oyuncuyu sil</button>
         </div>

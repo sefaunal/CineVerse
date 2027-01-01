@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { MovieSort } from '#shared/types/api'
 import { formatCount } from '~/utils/format'
+import { queryId, queryPage, queryText } from '~/utils/query'
 
 const PAGE_SIZE = 30
 /** Adresteki Türkçe değerler -> backend sıralaması */
@@ -13,13 +14,12 @@ const SORTS: { value: string, label: string, sort: MovieSort }[] = [
 
 const api = useApi()
 const route = useRoute()
-const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
 const filters = computed(() => ({
-  q: text(route.query.ara).trim().slice(0, 100),
-  genreId: text(route.query.tur),
+  q: queryText(route.query.ara),
+  genreId: queryId(route.query.tur),
   sort: SORTS.find(item => item.value === route.query.sirala) ?? SORTS[0]!,
-  page: Math.max(0, (Number.parseInt(text(route.query.sayfa), 10) || 1) - 1),
+  page: queryPage(route.query.sayfa),
 }))
 
 /** Süzgeç değişince ilk sayfaya dönülür; varsayılan değerler adrese yazılmaz. */
@@ -37,7 +37,7 @@ function link(change: { ara?: string, tur?: string, sirala?: string, sayfa?: num
   }
 }
 
-const { data, refresh } = await usePageData('movie-list', async () => {
+const { data, refresh, failure } = await usePageData('movie-list', async () => {
   const { q, genreId, sort, page } = filters.value
   const [movies, genres] = await Promise.all([
     api.movies.list({ q, genreId, sort: sort.sort, page, size: PAGE_SIZE }), api.genres.list(),
@@ -50,6 +50,14 @@ watch(filters, async (now, before) => {
     window.scrollTo({ top: 0 })
   }
 })
+
+async function sortBy(sirala: string) {
+  await navigateTo(link({ sirala }))
+  // Yenilenemeyen listede aynı sıralama yeniden seçilirse adres değişmez; yine de denenmeli.
+  if (failure.value) {
+    await refresh()
+  }
+}
 
 const genreName = computed(() => data.value.genres.find(genre => genre.id === filters.value.genreId)?.name)
 const summary = computed(() => {
@@ -80,10 +88,11 @@ useSeoMeta({
 
     <div class="gutter py-8">
       <div class="mb-7 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <p role="status" class="mr-auto font-semibold first-letter:uppercase">{{ summary }}</p>
+        <p role="status" class="mr-auto min-w-0 wrap-anywhere font-semibold first-letter:uppercase">{{ failure || summary }}</p>
+        <button v-if="failure" type="button" class="btn btn-sm btn-ink" @click="refresh">Tekrar dene</button>
         <NuxtLink v-if="filters.q" :to="link({ ara: '' })" class="btn btn-sm btn-line">Aramayı temizle</NuxtLink>
         <label class="flex items-center gap-2.5 font-semibold">Sırala
-          <select class="field w-auto!" :value="filters.sort.value" @change="navigateTo(link({ sirala: ($event.target as HTMLSelectElement).value }))">
+          <select class="field w-auto!" :value="filters.sort.value" @change="sortBy(($event.target as HTMLSelectElement).value)">
             <option v-for="sort in SORTS" :key="sort.value" :value="sort.value">{{ sort.label }}</option>
           </select>
         </label>

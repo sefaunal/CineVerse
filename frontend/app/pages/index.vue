@@ -48,6 +48,7 @@ async function attempt(action: () => Promise<void>) {
 
 async function showGenre(id: string | null, keep: MovieCard | null = null) {
   const ticket = ++latest
+  const selectedBefore = selectedId.value
   const { items } = await load(id)
   if (ticket !== latest) {
     return
@@ -59,7 +60,9 @@ async function showGenre(id: string | null, keep: MovieCard | null = null) {
   data.value.movies = items
   genreId.value = id
   picked.value = keep
-  selectedId.value = (keep ?? items[0])?.id ?? null
+  // Liste beklenirken rafta gezinildiyse o seçim korunur.
+  const movedTo = selectedId.value !== selectedBefore && items.find(item => item.id === selectedId.value)
+  selectedId.value = (keep ?? (movedTo || items[0]))?.id ?? null
 }
 
 const chooseGenre = (id: string | null) => attempt(() => showGenre(id))

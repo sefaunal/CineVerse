@@ -4,8 +4,10 @@ import com.sefaunal.cineverse.common.ApiException;
 import com.sefaunal.cineverse.common.Gate;
 import com.sefaunal.cineverse.config.CineVerseProperties;
 import com.sefaunal.cineverse.config.StartupException;
+import com.sefaunal.cineverse.media.ImageScaler.Bounds;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -20,6 +22,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** Görselleri makinedeki klasörde saklar. */
 @Component
@@ -28,15 +31,23 @@ public class ImageStorage {
     private static final Logger LOG = LoggerFactory.getLogger(ImageStorage.class);
     private static final Pattern FILE_NAME = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.(jpg|png)");
 
-    /** Renk çıkarmak için yeterli. */
-    private static final int PREVIEW_SIZE = 160;
+    private static final Bounds AVATAR = new Bounds(512, 512);
+    /** Yükseklik sınırı yalnızca şerit gibi uzun görseller içindir. */
+    private static final Bounds THUMBNAIL = new Bounds(480, 1440);
     private static final int MAX_CONCURRENT_DECODES = 2;
+    private static final int USER_GATES = 64;
+    private static final Duration MAX_WAIT = Duration.ofSeconds(10);
 
     private final Path root;
-    private final Gate decoding = new Gate(MAX_CONCURRENT_DECODES, Duration.ofSeconds(10));
+    private final Gate decoding = new Gate(MAX_CONCURRENT_DECODES, MAX_WAIT);
+    /** Kullanıcı başına tek iş: biri art arda yüklerken sıranın tamamını tutamaz. Kullanıcılar sabit sayıda kapıya dağılır. */
+    private final Gate[] userGates = Stream.generate(() -> new Gate(1, MAX_WAIT)).limit(USER_GATES).toArray(Gate[]::new);
 
-    /** @param preview küçültülmüş görsel, renk çıkarmak için */
-    public record StoredImage(String fileName, BufferedImage preview) {
+    /**
+     * @param thumbName küçük sürümün dosyası; avatarın kendisi küçük olduğundan onda null
+     * @param preview   küçültülmüş görsel, renk çıkarmak için
+     */
+    public record StoredImage(String fileName, String thumbName, BufferedImage preview) {
     }
 
     ImageStorage(CineVerseProperties properties) {
@@ -60,13 +71,25 @@ public class ImageStorage {
         return file == null || file.isEmpty();
     }
 
-    /** Afiş ve oyuncu fotoğrafı: pikseller olduğu gibi kalır, üst veriler atılır. */
+    /** Afiş ve oyuncu fotoğrafı: pikseller olduğu gibi kalır, üst veriler atılır; yanına küçük sürüm üretilir. */
     public StoredImage store(MultipartFile file) {
         requirePresent(file);
-        try (Gate turn = decoding.enter()) {
+        try (Gate own = userGate().enter(); Gate turn = decoding.enter()) {
             CleanImage image = CleanImage.of(file.getBytes());
-            BufferedImage preview = ImageDecoder.decode(image, PREVIEW_SIZE);
-            return new StoredImage(write(image), preview);
+            BufferedImage preview = ImageDecoder.decode(image, THUMBNAIL);
+            if (THUMBNAIL.ratio(preview.getWidth(), preview.getHeight(), image.orientation()) <= 1) {
+                // Zaten küçük: aynı dosya iki işi de görür. Silerken ikinci silme etkisizdir.
+                String fileName = write(image);
+                return new StoredImage(fileName, fileName, preview);
+            }
+            CleanImage thumbnail = ImageScaler.scale(preview, image.orientation(), THUMBNAIL);
+            String fileName = write(image);
+            try {
+                return new StoredImage(fileName, write(thumbnail), preview);
+            } catch (IOException e) {
+                delete(fileName);
+                throw e;
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -74,13 +97,18 @@ public class ImageStorage {
 
     public StoredImage storeAvatar(MultipartFile file) {
         requirePresent(file);
-        try (Gate turn = decoding.enter()) {
+        try (Gate own = userGate().enter(); Gate turn = decoding.enter()) {
             CleanImage image = CleanImage.of(file.getBytes());
-            BufferedImage picture = ImageDecoder.decode(image, AvatarEncoder.MAX_SIZE);
-            return new StoredImage(write(AvatarEncoder.encode(picture, image.orientation())), picture);
+            BufferedImage picture = ImageDecoder.decode(image, AVATAR);
+            return new StoredImage(write(ImageScaler.scale(picture, image.orientation(), AVATAR)), null, picture);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private Gate userGate() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        return userGates[Math.floorMod(username.hashCode(), USER_GATES)];
     }
 
     private static void requirePresent(MultipartFile file) {
@@ -108,16 +136,18 @@ public class ImageStorage {
             return databaseWrite.get();
         } catch (RuntimeException e) {
             if (image != null) {
-                delete(image.fileName());
+                delete(image.fileName(), image.thumbName());
             }
             throw e;
         }
     }
 
     /** Dosya silinemezse istek başarısız sayılmaz; kayıt zaten güncellenmiştir. */
-    public void delete(String fileName) {
-        if (fileName != null && FILE_NAME.matcher(fileName).matches()) {
-            deleteQuietly(root.resolve(fileName));
+    public void delete(String... fileNames) {
+        for (String fileName : fileNames) {
+            if (fileName != null && FILE_NAME.matcher(fileName).matches()) {
+                deleteQuietly(root.resolve(fileName));
+            }
         }
     }
 

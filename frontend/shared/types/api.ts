@@ -27,6 +27,7 @@ export interface Actor {
   name: string
   gender: Gender
   photoUrl: string | null
+  photoThumbUrl: string | null
 }
 
 export interface MovieCard {
@@ -36,6 +37,8 @@ export interface MovieCard {
   releaseDate: string
   rating: number
   posterUrl: string
+  /** En çok 480 piksel geniş; liste ve raflar için */
+  posterThumbUrl: string
   theme: Theme
   genres: Term[]
   languages: Term[]

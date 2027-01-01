@@ -66,7 +66,8 @@ public class ActorService {
     Actor create(ActorRequest request, MultipartFile file) {
         StoredImage image = ImageStorage.isMissing(file) ? null : images.store(file);
         return images.keepIfSaved(image, () -> mongo.insert(new Actor(null, request.name(), Keys.ofName(request.name()),
-                request.gender(), image == null ? null : image.fileName(), Instant.now().truncatedTo(ChronoUnit.MILLIS))));
+                request.gender(), image == null ? null : image.fileName(),
+                image == null ? null : image.thumbName(), Instant.now().truncatedTo(ChronoUnit.MILLIS))));
     }
 
     Actor update(String id, ActorRequest request, MultipartFile file) {
@@ -76,7 +77,7 @@ public class ActorService {
                 .set("gender", request.gender());
         StoredImage image = ImageStorage.isMissing(file) ? null : images.store(file);
         if (image != null) {
-            update.set("photoImage", image.fileName());
+            update.set("photoImage", image.fileName()).set("photoThumb", image.thumbName());
         }
         Actor previous = images.keepIfSaved(image, () -> {
             Actor old = mongo.findAndModify(byId(id), update, Actor.class);
@@ -86,7 +87,7 @@ public class ActorService {
             return old;
         });
         if (image != null) {
-            images.delete(previous.photoImage());
+            images.delete(previous.photoImage(), previous.photoThumb());
         }
         return get(id);
     }
@@ -101,7 +102,7 @@ public class ActorService {
         if (deleted == null) {
             throw actorNotFound();
         }
-        images.delete(deleted.photoImage());
+        images.delete(deleted.photoImage(), deleted.photoThumb());
     }
 
     private static Query byId(String id) {

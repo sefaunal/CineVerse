@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MovieCard, Term } from '#shared/types/api'
+import { scrollBehavior } from '~/utils/motion'
 import { formatRating, names, titleFit, yearOf } from '~/utils/format'
 
 const { movies, movie, genres, genreId } = defineProps<{
@@ -35,7 +36,7 @@ watch(() => movie.id, async () => {
   await nextTick()
   const button = selectedButton()
   if (rail.value && button) {
-    rail.value.scrollTo({ left: button.offsetLeft - (rail.value.clientWidth - button.offsetWidth) / 2, behavior: 'smooth' })
+    rail.value.scrollTo({ left: button.offsetLeft - (rail.value.clientWidth - button.offsetWidth) / 2, behavior: scrollBehavior() })
   }
 })
 </script>
@@ -83,7 +84,7 @@ watch(() => movie.id, async () => {
           :class="item.id === movie.id ? 'h-[204px] w-[136px] shadow-[0_0_0_4px_var(--ink)]' : 'h-[156px] w-[104px]'"
           @click="emit('select', item.id)"
         >
-          <PosterImage :src="item.posterUrl" :title="item.title" />
+          <PosterImage :src="item.posterThumbUrl" :title="item.title" />
         </button>
         <NuxtLink to="/filmler" class="flex h-[156px] w-[104px] flex-none items-end rounded-[10px] border-2 border-current p-2.5 leading-tight font-bold">
           Tüm filmler

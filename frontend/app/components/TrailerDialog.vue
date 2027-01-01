@@ -4,18 +4,11 @@ defineProps<{ embedUrl: string, title: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const dialog = useTemplateRef('dialog')
 
-watch(open, (value) => {
-  if (value) {
-    dialog.value?.showModal()
-  }
-  else {
-    dialog.value?.close()
-  }
-}, { flush: 'post' })
+const { onClose } = useModal(dialog, open)
 </script>
 
 <template>
-  <dialog ref="dialog" :aria-label="`${title}, fragman`" class="m-0 h-dvh w-full bg-ink text-bg" @close="open = false">
+  <dialog ref="dialog" :aria-label="`${title}, fragman`" class="m-0 h-dvh w-full bg-ink text-bg" @close="onClose">
     <div v-if="open" class="flex h-full flex-col">
       <div class="flex min-h-0 flex-1 items-center justify-center p-[clamp(0px,2vw,32px)]">
         <iframe

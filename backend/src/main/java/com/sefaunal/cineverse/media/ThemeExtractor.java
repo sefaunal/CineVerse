@@ -9,6 +9,7 @@ import java.awt.image.BufferedImage;
 public final class ThemeExtractor {
 
     private static final int HUE_BINS = 36;
+    private static final int SAMPLES_PER_SIDE = 160;
     private static final double MIN_CHROMA = 0.04;
     /** Renkli piksellerin görsel genelindeki ağırlığı bundan azsa afiş siyah-beyaz sayılır. */
     private static final double MIN_COLORFULNESS = 0.006;
@@ -24,8 +25,9 @@ public final class ThemeExtractor {
             bins[i] = new Hue();
         }
         long opaque = 0;
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
+        int step = Math.max(1, Math.max(image.getWidth(), image.getHeight()) / SAMPLES_PER_SIDE);
+        for (int y = 0; y < image.getHeight(); y += step) {
+            for (int x = 0; x < image.getWidth(); x += step) {
                 int argb = image.getRGB(x, y);
                 if (argb >>> 24 < 128) {
                     continue;

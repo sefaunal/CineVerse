@@ -16,10 +16,12 @@ import java.util.zip.CRC32;
 record CleanImage(ImageFormat format, byte[] content, int orientation) {
 
     /** Her tarama bütün görselin yeniden çözülmesi demektir; yüzlercesi küçük bir dosyayla sunucuyu kilitler. */
-    private static final int MAX_JPEG_SCANS = 50;
+    private static final int MAX_JPEG_SCANS = 20;
     private static final byte[] EXIF_HEADER = {'E', 'x', 'i', 'f', 0, 0};
     private static final byte[] ICC_HEADER = "ICC_PROFILE\0".getBytes(StandardCharsets.US_ASCII);
     private static final int PNG_SIGNATURE_LENGTH = 8;
+    /** İmza ve ilk bölüm olan IHDR (13 bayt veri, 12 bayt çerçeve). */
+    private static final int PNG_HEADER_END = PNG_SIGNATURE_LENGTH + 25;
     /** Görüntüyü ve renklerini belirleyen bölümler; listede olmayan her şey atılır. */
     private static final Set<String> PNG_CHUNKS = Set.of("IHDR", "PLTE", "IDAT", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP",
             "sBIT", "cICP");
@@ -143,11 +145,17 @@ record CleanImage(ImageFormat format, byte[] content, int orientation) {
             }
             position = (int) end;
         }
-        if (orientation != Exif.NORMAL) {
-            writePngChunk(out, "eXIf", Exif.withOrientation(orientation));
-        }
         writePngChunk(out, "IEND", new byte[0]);
-        return new CleanImage(ImageFormat.PNG, out.toByteArray(), orientation);
+        byte[] chunks = out.toByteArray();
+        if (orientation == Exif.NORMAL || chunks.length < PNG_HEADER_END) {
+            return new CleanImage(ImageFormat.PNG, chunks, orientation);
+        }
+        // Tarayıcılar yönü ancak görüntü verisinden önce gelirse uygular.
+        ByteArrayOutputStream oriented = new ByteArrayOutputStream(chunks.length + 64);
+        oriented.write(chunks, 0, PNG_HEADER_END);
+        writePngChunk(oriented, "eXIf", Exif.withOrientation(orientation));
+        oriented.write(chunks, PNG_HEADER_END, chunks.length - PNG_HEADER_END);
+        return new CleanImage(ImageFormat.PNG, oriented.toByteArray(), orientation);
     }
 
     private static void writePngChunk(ByteArrayOutputStream out, String type, byte[] data) {

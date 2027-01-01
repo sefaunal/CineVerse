@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { MovieCard } from '#shared/types/api'
 import { formatRating, names, titleFit, yearOf } from '~/utils/format'
+import { scrollBehavior } from '~/utils/motion'
 import { themeVars } from '~/utils/theme'
 
 /** Telefon ana sayfası: her film bir ekran, yana kaydırılır. */
@@ -10,6 +11,11 @@ const { mark, nameFor } = useMorph()
 const track = useTemplateRef('track')
 let observer: IntersectionObserver | undefined
 let visibleId = ''
+
+const selectedIndex = computed(() => movies.findIndex(movie => movie.id === selectedId))
+/** Tarayıcının kendi tembel yüklemesi ekranlarca ötedeki afişleri de indirir; uzaktaki kartlar küçük sürümle bekler. */
+const posterFor = (movie: MovieCard, index: number) =>
+  Math.abs(index - selectedIndex.value) <= 1 ? movie.posterUrl : movie.posterThumbUrl
 
 function scrollToSelected(behavior: ScrollBehavior) {
   const card = track.value?.querySelector<HTMLElement>(`[data-id="${selectedId}"]`)
@@ -39,7 +45,7 @@ watch(() => movies, () => nextTick(observe))
 // Seçim kaydırmadan değil dışarıdan (rastgele film) geldiyse o karta gidilir.
 watch(() => selectedId, (id) => {
   if (id !== visibleId) {
-    void nextTick(() => scrollToSelected('smooth'))
+    void nextTick(() => scrollToSelected(scrollBehavior()))
   }
 })
 onBeforeUnmount(() => observer?.disconnect())
@@ -55,7 +61,7 @@ onBeforeUnmount(() => observer?.disconnect())
       class="flex h-full w-full flex-none snap-start flex-col bg-bg pb-(--nav-h) text-ink" :style="themeVars(movie.theme)"
     >
       <NuxtLink :to="`/filmler/${movie.id}`" tabindex="-1" aria-hidden="true" class="block min-h-0 flex-1" :style="nameFor(movie.id)" @click="mark(movie.id)">
-        <PosterImage :src="movie.posterUrl" :title="movie.title" :eager="index === 0" class="object-top" />
+        <PosterImage :src="posterFor(movie, index)" :title="movie.title" :eager="index === selectedIndex" class="object-top" />
       </NuxtLink>
       <div class="px-5 pt-4.5 pb-3">
         <div class="title-box [--title-max:3.75rem]">

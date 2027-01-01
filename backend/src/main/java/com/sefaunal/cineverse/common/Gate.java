@@ -9,6 +9,9 @@ public final class Gate implements AutoCloseable {
 
     private static final Duration RETRY_AFTER = Duration.ofSeconds(10);
 
+    /** Fazlası beklemeden geri çevrilir; yoksa bekleyenler bütün istek iş parçacıklarını tutup siteyi durdurabilir. */
+    private static final int MAX_WAITING = 20;
+
     private final Semaphore permits;
     private final Duration maxWait;
 
@@ -20,7 +23,8 @@ public final class Gate implements AutoCloseable {
     /** {@code try (var turn = gate.enter())} ile kullanılır. */
     public Gate enter() {
         try {
-            if (permits.tryAcquire(maxWait.toMillis(), TimeUnit.MILLISECONDS)) {
+            if (permits.getQueueLength() < MAX_WAITING
+                    && permits.tryAcquire(maxWait.toMillis(), TimeUnit.MILLISECONDS)) {
                 return this;
             }
         } catch (InterruptedException e) {

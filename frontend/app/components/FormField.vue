@@ -3,6 +3,16 @@ defineOptions({ inheritAttrs: false })
 defineProps<{ label: string, error?: string, hint?: string, multiline?: boolean }>()
 const model = defineModel<string>({ required: true })
 const id = useId()
+
+// Sayfa etkileşime hazır olmadan yazılan (ya da tarayıcının doldurduğu) değeri Vue boş modelle ezmesin.
+const typedEarly = import.meta.client && useNuxtApp().isHydrating
+  ? (document.getElementById(id) as HTMLInputElement | null)?.value
+  : undefined
+onMounted(() => {
+  if (typedEarly && !model.value) {
+    model.value = typedEarly
+  }
+})
 </script>
 
 <template>

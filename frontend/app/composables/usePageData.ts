@@ -1,8 +1,11 @@
-import { ApiError } from '~/utils/apiError'
+import { ApiError, messageOf } from '~/utils/apiError'
 
-/** Sayfanın vazgeçilmez verisi: gelmezse sayfa yerine hata sayfası gösterilir. */
+/**
+ * Sayfanın vazgeçilmez verisi. İlk yükleme başarısızsa hata sayfası gösterilir; sonraki yenileme başarısızsa eldeki
+ * veri kalır ve neden `failure` içinde durur.
+ */
 export async function usePageData<T>(key: string, load: () => Promise<T>) {
-  const { data, error, refresh } = await useAsyncData(key, async () => {
+  const { data, error } = await useAsyncData(key, async () => {
     try {
       return await load()
     }
@@ -18,5 +21,24 @@ export async function usePageData<T>(key: string, load: () => Promise<T>) {
       fatal: true,
     })
   }
-  return { data: data as Ref<T>, refresh }
+
+  const current = data as Ref<T>
+  const failure = ref('')
+  let latest = 0
+  async function refresh() {
+    const ticket = ++latest
+    try {
+      const fresh = await load()
+      if (ticket === latest) {
+        current.value = fresh
+        failure.value = ''
+      }
+    }
+    catch (cause) {
+      if (ticket === latest) {
+        failure.value = messageOf(cause)
+      }
+    }
+  }
+  return { data: current, refresh, failure }
 }

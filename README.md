@@ -24,6 +24,9 @@ Dışarıya yalnızca frontend'in portu açılır; `/api` ve `/media` isteklerin
 Docker ve Compose eklentisi yeterlidir. Örnekte uygulama `/cineverse` klasöründedir.
 
 ```bash
+# Kök dizinde klasör açmak yönetici yetkisi ister; sonrasında klasör sizin olur.
+sudo mkdir -p /cineverse
+sudo chown "$(id -u):$(id -g)" /cineverse
 git clone https://github.com/sefaunal/CineVerse.git /cineverse
 cd /cineverse
 
@@ -66,6 +69,10 @@ CINEVERSE_TRUST_PROXY=true
 CINEVERSE_PUBLIC_URL=https://film.ornek.com
 ```
 
+Uygulama kendi betik ve stil dosyalarını sıkıştırılmış olarak sunar ama HTML ve API yanıtlarını sıkıştırmaz. Bunu ters vekilde açın (Caddy: `encode zstd gzip`, nginx: `gzip on` ve `gzip_types application/json application/problem+json`).
+
+Arka arkaya iki vekil varsa (ör. Cloudflare ve nginx) uygulama yalnızca son vekilin yazdığı adresi görür ve bütün ziyaretçileri aynı IP sayar; deneme ve kayıt sınırları da herkes için ortak işler. Böyle bir kurulumda içteki vekili, dıştakinden gelen gerçek ziyaretçi adresini tek değer olarak yazacak şekilde ayarlayın (nginx: `real_ip_header` ve `set_real_ip_from`, ardından `proxy_set_header X-Forwarded-For $remote_addr`).
+
 Ters vekil `X-Forwarded-For` başlığını yazmalı ve en az 16 MB gövdeye izin vermelidir (nginx: `client_max_body_size 16m`). Port da yalnızca vekile açık olmalıdır; `CINEVERSE_TRUST_PROXY=true` iken siteye doğrudan ulaşan biri IP adresini taklit edebilir.
 
 ### Yedekleme
@@ -88,6 +95,23 @@ tar czf cineverse-gorseller.tar.gz data/images
 ```
 
 `deploy/.env` dosyasını da saklayın.
+
+Klasör yedeğini geri yüklemek için servisler kapalıyken arşivi açın:
+
+```bash
+docker compose -f deploy/docker-compose.yaml down
+sudo tar xzf cineverse-yedek.tar.gz
+docker compose -f deploy/docker-compose.yaml up -d
+```
+
+`mongodump` yedeği servisler çalışırken yüklenir. `--drop`, yedekte bulunan koleksiyonların şimdiki içeriğini siler:
+
+```bash
+docker compose -f deploy/docker-compose.yaml exec -T mongo sh -c \
+  'mongorestore --archive --gzip --drop -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' \
+  < cineverse-db.gz
+sudo tar xzf cineverse-gorseller.tar.gz
+```
 
 ## Geliştirme
 

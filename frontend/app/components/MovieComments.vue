@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Comment, Page } from '#shared/types/api'
+import { readDraft, saveDraft } from '~/utils/commentDraft'
 import { formatCount, formatDate } from '~/utils/format'
 
 const MAX_LENGTH = 1200
@@ -16,7 +17,11 @@ const notice = ref('')
 const remaining = computed(() => MAX_LENGTH - text.value.length)
 const canDelete = (comment: Comment) => me.value?.role === 'ADMIN' || me.value?.id === comment.author.id
 
-const { pending, message, errors, submit } = useForm()
+// Oturum yazarken kapanırsa yorum kaybolmasın: taslak girişten sonra geri gelir.
+onMounted(() => { text.value ||= readDraft(movieId) })
+watch(text, value => saveDraft(movieId, value))
+
+const { blocked, message, errors, submit } = useForm()
 const more = useForm()
 const removal = useForm()
 const doomed = ref<Comment | null>(null)
@@ -66,7 +71,7 @@ async function remove() {
   <section aria-labelledby="comments-title" class="gutter grid gap-x-[clamp(32px,6vw,96px)] gap-y-12 bg-ink py-18 text-bg md:grid-cols-2">
     <div>
       <h2 id="comments-title" class="display mb-5 text-[clamp(3rem,6vw,5.25rem)] leading-[0.9]">Sen ne düşündün?</h2>
-      <form v-if="me" novalidate @submit.prevent="share">
+      <form v-if="me" method="post" novalidate @submit.prevent="share">
         <label for="comment" class="mb-2 block font-semibold">Yorumun</label>
         <textarea
           id="comment" v-model="text" rows="4" :maxlength="MAX_LENGTH" aria-describedby="comment-help"
@@ -75,12 +80,14 @@ async function remove() {
         <FieldError v-if="errors.text" :message="errors.text" />
         <FormMessage v-else :message="message" />
         <div class="mt-3 flex flex-wrap items-center gap-4">
-          <button type="submit" class="btn bg-accent-inverse text-accent-inverse-ink" :disabled="pending || !text.trim()">Yorumu paylaş</button>
+          <button type="submit" class="btn bg-accent-inverse text-accent-inverse-ink" :disabled="blocked || !text.trim()">Yorumu paylaş</button>
           <span id="comment-help">{{ formatCount(remaining) }} karakter kaldı</span>
         </div>
       </form>
       <template v-else>
-        <p class="mb-5 max-w-sm text-lg">Yorum yazmak için hesabınla giriş yap.</p>
+        <p role="status" class="mb-5 max-w-sm text-lg">
+          {{ text ? 'Yorumun saklandı ama paylaşılmadı. Giriş yapınca kaldığın yerden paylaşabilirsin.' : 'Yorum yazmak için hesabınla giriş yap.' }}
+        </p>
         <NuxtLink :to="{ path: '/giris', query: { donus: route.fullPath } }" class="btn bg-accent-inverse text-accent-inverse-ink">Giriş yap</NuxtLink>
       </template>
       <p role="status" class="mt-3 font-semibold">{{ notice }}</p>

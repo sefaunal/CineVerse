@@ -28,20 +28,16 @@ function contentSecurityPolicy(nonce: string): string {
 export default defineNitroPlugin((nitro) => {
   nitro.hooks.hook('request', (event) => {
     setResponseHeaders(event, HEADERS)
+    // app/plugins/csp.server.ts bu anahtarı uygulamanın kendi betiklerine yazar.
+    event.context.cspNonce = randomBytes(16).toString('base64')
   })
 
   nitro.hooks.hook('beforeResponse', event => removeResponseHeader(event, 'x-powered-by'))
 
-  nitro.hooks.hook('render:html', (html, { event }) => {
+  nitro.hooks.hook('render:html', (_html, { event }) => {
     setResponseHeader(event, 'cache-control', 'private, no-cache')
-    if (import.meta.dev) {
-      return
+    if (!import.meta.dev) {
+      setResponseHeader(event, 'content-security-policy', contentSecurityPolicy(event.context.cspNonce))
     }
-    const nonce = randomBytes(16).toString('base64')
-    // html.body bilerek dışarıda: orada kullanıcı içeriği var, betiklerin hepsi diğer bölümlerde.
-    for (const part of ['head', 'bodyPrepend', 'bodyAppend'] as const) {
-      html[part] = html[part].map(chunk => chunk.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`))
-    }
-    setResponseHeader(event, 'content-security-policy', contentSecurityPolicy(nonce))
   })
 })

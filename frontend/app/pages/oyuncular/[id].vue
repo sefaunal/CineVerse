@@ -37,7 +37,7 @@ useSeoMeta({
 <template>
   <div class="max-lg:pb-(--nav-h)">
     <StageHero>
-      <template #poster><ActorPhoto :actor="actor" eager class="size-full" /></template>
+      <template #poster><ActorPhoto :actor="actor" full class="size-full" /></template>
       <div class="title-box gutter pt-6 pb-4 [--title-max:min(15vw,30svh,13.75rem)] max-md:[--title-max:6.5rem] md:pb-20">
         <h1 class="poster-title" :style="titleFit(actor.name)">{{ actor.name }}</h1>
         <p class="mt-5 text-lg font-semibold">

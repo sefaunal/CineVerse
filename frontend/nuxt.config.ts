@@ -23,6 +23,7 @@ export default defineNuxtConfig({
       siteUrl: '',
     },
   },
+  nitro: { compressPublicAssets: true },
   app: {
     head: {
       htmlAttrs: { lang: 'tr' },

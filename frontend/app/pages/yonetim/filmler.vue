@@ -139,7 +139,7 @@ onMounted(() => {
         <tr v-for="item in movies.items" :key="item.id" :class="editing && item.id === movie?.id && 'bg-selected'">
           <th scope="row">
             <button type="button" class="flex w-full items-center gap-3.5 text-left font-bold hover:underline" :aria-pressed="editing && item.id === movie?.id" @click="open(item)">
-              <span class="h-18 w-12 flex-none overflow-hidden rounded-md bg-line text-[0px]"><PosterImage :src="item.posterUrl" :title="item.title" /></span>
+              <span class="h-18 w-12 flex-none overflow-hidden rounded-md bg-line text-[0px]"><PosterImage :src="item.posterThumbUrl" :title="item.title" /></span>
               <span class="min-w-0 wrap-anywhere">{{ item.title }}</span>
             </button>
           </th>
@@ -155,7 +155,7 @@ onMounted(() => {
     <PagerNav :page="page" :total-pages="movies.totalPages" @change="goTo" />
 
     <template #editor>
-      <form class="grid gap-4" novalidate @submit.prevent="save">
+      <form class="grid gap-4" method="post" novalidate @submit.prevent="save">
         <h2 class="display text-5xl leading-none wrap-anywhere">{{ movie?.title ?? 'Yeni film' }}</h2>
         <ImageInput v-model="image" :label="movie ? 'Afişi değiştir' : 'Afiş seç'" :current-url="movie?.posterUrl ?? null" shape="aspect-2/3" :error="form.errors.image" />
         <p class="max-w-[38ch]">
@@ -174,7 +174,7 @@ onMounted(() => {
         <FormMessage :message="form.message" />
         <p role="status" class="font-semibold">{{ notice }}</p>
         <div class="flex flex-wrap gap-2.5">
-          <button type="submit" class="btn btn-ink" :disabled="form.pending">{{ form.pending ? 'Kaydediliyor' : 'Kaydet' }}</button>
+          <button type="submit" class="btn btn-ink" :disabled="form.blocked">{{ form.pending ? 'Kaydediliyor' : 'Kaydet' }}</button>
           <button type="button" class="btn btn-line" @click="revert">Geri al</button>
           <button v-if="movie" type="button" class="btn btn-line" @click="confirming = true">Filmi sil</button>
         </div>

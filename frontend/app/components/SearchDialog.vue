@@ -72,16 +72,15 @@ watch(q, () => {
   timer = setTimeout(search, DEBOUNCE_MS)
 })
 
+const { onClose } = useModal(dialog, open)
 watch(open, async (value) => {
   if (value) {
-    dialog.value?.showModal()
     input.value?.focus()
     clearTimeout(timer)
     await search()
   }
   else {
     clearTimeout(timer)
-    dialog.value?.close()
     q.value = ''
   }
 }, { flush: 'post' })
@@ -126,7 +125,7 @@ onBeforeUnmount(() => {
 <template>
   <dialog
     ref="dialog" aria-label="Arama" class="m-0 h-dvh w-full overflow-y-auto bg-bg p-[clamp(20px,5vw,72px)] text-ink"
-    @close="open = false" @keydown.tab="trapFocus" @keydown.esc.prevent="close"
+    @close="onClose" @keydown.tab="trapFocus" @keydown.esc.prevent="close"
   >
     <div v-if="open" class="mx-auto max-w-[1100px]">
       <div class="flex items-center gap-4 border-b-4 border-current">

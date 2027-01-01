@@ -41,7 +41,7 @@ backend ──> /data/images   (makinedeki klasör, bind mount)
 - Sunucu oturumu, HttpOnly + SameSite=Lax çerez. `rememberMe: true` ise 7 günlük remember-me çerezi.
 - CSRF: `XSRF-TOKEN` çerezi (JS okuyabilir), değiştiren her istekte `X-XSRF-TOKEN` başlığı. Giriş ve kayıt dahil.
 - `GET /api/v1/auth/csrf` → 204, çerezi bırakır.
-- Parola denemesi sınırı: aynı kullanıcı adı + istemci IP'si için 15 dakikada 10 hatalı denemeden sonra 429 ve `Retry-After`. Var olmayan kullanıcı adları da aynı sayılır, başarılı giriş sayacı sıfırlar. `/me` altındaki parola doğrulamaları da (kullanıcı başına) aynı sınıra tabidir. Kullanıcı adı tek başına kilitlenmez.
+- Parola denemesi sınırı: aynı kullanıcı adı + istemci IP'si için 15 dakikada 10 hatalı denemeden sonra 429 ve `Retry-After`. Var olmayan kullanıcı adları da aynı sayılır, başarılı giriş sayacı sıfırlar. `/me` altındaki parola doğrulamaları da (kullanıcı başına) aynı sınıra tabidir. Kullanıcı adı tek başına kilitlenmez. IPv6 adresleri ilk 64 bitiyle sayılır. Kayıt da IP başına 15 dakikada en çok 20 başarılı hesapla sınırlıdır (429).
 - Parola değişince değişikliği yapan oturum sürer, kullanıcının diğer tüm oturumları ve remember-me çerezleri geçersiz olur.
 - İstemci IP'si frontend vekilinin yazdığı `X-Forwarded-For` başlığından alınır.
 - Girişte oturum kimliği yenilenir. Engellenen, kapatılan ya da rolü değişen kullanıcının açık oturumu bir sonraki istekte yeni durumu görür (engelli/kapalı → oturum düşer, 401).
@@ -82,9 +82,9 @@ Kurallar: ad ve soyad 1-75, kullanıcı adı 2-75 (`[A-Za-z0-9._-]`), e-posta ge
 | `GET /genres`, `GET /languages` | `[{id, name}]`, ada göre |
 
 - `Theme`: `{bg, ink, accent, accentInk}`, `#rrggbb`. Afiş yüklenince backend çıkarır. `ink`/`bg` ve `accentInk`/`accent` karşıtlığı en az 4.5:1 olmak zorunda.
-- `MovieCard`: `{id, title, description, releaseDate: "yyyy-MM-dd", rating: number, posterUrl, theme, genres: [{id,name}], languages: [{id,name}]}`
+- `MovieCard`: `{id, title, description, releaseDate: "yyyy-MM-dd", rating: number, posterUrl, posterThumbUrl, theme, genres: [{id,name}], languages: [{id,name}]}`
 - `MovieDetail`: `MovieCard` + `{trailerUrl|null, actors: [Actor]}`
-- `Actor`: `{id, name, gender: "FEMALE"|"MALE"|"OTHER", photoUrl|null}`
+- `Actor`: `{id, name, gender: "FEMALE"|"MALE"|"OTHER", photoUrl|null, photoThumbUrl|null}`
 - `Comment`: `{id, text, createdAt, author: {id, username, avatarUrl|null}}`. Yazar bilgisi yorumun içine kopyalanmaz, kimlikle bağlanır. Hesap kapatılmışsa yazar yine görünür.
 
 ## Yönetim (`/api/v1/admin/**`, yalnızca ADMIN)
@@ -106,8 +106,9 @@ Kurallar: ad ve soyad 1-75, kullanıcı adı 2-75 (`[A-Za-z0-9._-]`), e-posta ge
 
 ## Görseller
 
-- JPEG ve PNG, en çok 15 MB ve 40 megapiksel. 50'den fazla taraması (SOS) olan JPEG 415. Aynı anda en çok 2 görsel işlenir, sıra dolarsa 503.
+- JPEG ve PNG, en çok 15 MB ve 40 megapiksel. 20'den fazla taraması (SOS) olan JPEG 415. Aynı anda en çok 2 görsel, kullanıcı başına 1 görsel işlenir; sıra dolarsa 503.
 - Avatar sunucuda en çok 512 piksel kenara küçültülüp yeniden kodlanır. Afiş ve oyuncu fotoğraflarından EXIF/GPS, yorum ve benzeri üst veriler ile dosya sonuna eklenmiş veriler atılır. Her durumda fotoğrafın EXIF yönü korunarak doğru görünür.
+- Afiş ve oyuncu fotoğrafı için ayrıca genişliği en çok 480 piksel olan küçük bir sürüm üretilir (`posterThumbUrl`, `photoThumbUrl`). Asıl dosyayla birlikte silinir. Listeler ve raflar küçük sürümü kullanır.
 - Tür içerikten anlaşılır, istemcinin başlığına güvenilmez; çözülemeyen dosya 415.
 - Dosya adı sunucuda üretilir (UUID); istemcinin verdiği ad hiç kullanılmaz. Kayıt geçici dosya + atomik taşıma ile yapılır.
 - `GET /media/images/{dosya}` → görsel, `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`. Kök klasör dışına çıkılamaz.
