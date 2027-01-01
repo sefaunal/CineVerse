@@ -1,0 +1,10 @@
+*
+!app
+!server
+!shared
+!public
+!nuxt.config.ts
+!tsconfig.json
+!package.json
+!package-lock.json
+!.npmrc

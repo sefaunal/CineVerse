@@ -1,0 +1,20 @@
+<script setup lang="ts">
+defineOptions({ inheritAttrs: false })
+defineProps<{ label: string, error?: string, hint?: string, multiline?: boolean }>()
+const model = defineModel<string>({ required: true })
+const id = useId()
+</script>
+
+<template>
+  <div>
+    <label :for="id" class="mb-1 block font-semibold">{{ label }}</label>
+    <component
+      :is="multiline ? 'textarea' : 'input'" :id="id" v-bind="$attrs" :value="model" class="field"
+      :aria-invalid="error ? 'true' : undefined"
+      :aria-describedby="[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined"
+      @input="model = ($event.target as HTMLInputElement).value"
+    />
+    <p v-if="hint" :id="`${id}-hint`" class="mt-1 text-sm">{{ hint }}</p>
+    <FieldError v-if="error" :id="`${id}-error`" :message="error" />
+  </div>
+</template>

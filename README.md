@@ -1,107 +1,125 @@
 # CineVerse
-CineVerse is a web application that allows users to explore and manage a movie database. It offers a user-friendly interface for browsing, adding, editing, and deleting movies. The application utilizes technologies such as Java, Thymeleaf, Spring Boot, and MongoDB.
 
-<br>
+Filmleri, oyuncuları ve üye yorumlarını bir araya getiren film kataloğu. Her film kendi renklerini taşır: afiş yüklenince sunucu baskın renkleri çıkarır ve bütün arayüz seçili filmin renklerine bürünür.
 
-## Features
-- **User Registration**: Users can create an account to access the application.
+- Film sahnesi, tür süzgeci, "Bana bir film seç", tam ekran arama (`/` ya da `Ctrl+K`)
+- Film ve oyuncu sayfaları, fragman, yorumlar
+- Üyelik: kayıt, giriş, profil, fotoğraf, parola, hesabı kapatma
+- Yönetim paneli: film, oyuncu, tür, dil ve üyeler
 
-- **Movie Listing**: View a comprehensive list of movies stored in the database.
+## Yapı
 
-- **Add New Movie**: Admins can add new movies by providing details like title, genre, release date, and description.
-
-- **Edit Movie Details**: Existing movie entries can be updated to correct or enhance information.
-
-- **Search Functionality**: Quickly find movies by title or genre using the search feature.
-
-- **Movie Comments**: Users can leave comments on movie pages.
-
-- **Admin Panel**: Administrators have access to an admin panel with additional privileges.
-  
-    - **Grant/Revoke Admin Privileges**: Administrators can grant or revoke admin privileges for other users.
-      
-    - **Ban/Unban Users**: Administrators can ban or unban users, restricting or restoring their access to the application.
-
-<br>
-
-## Technologies Used
-- Java 21
-
-- MongoDB
-
-- Thymeleaf
-
-- Spring Boot 3
-
-- Spring Security 6
-
-- Firebase Storage
-
-<br>
-
-## Configuration
-MongoDB & Firebase Storage needs to be configured before you can start using CineVerse Application.
-
-### MongoDB
-CineVerse uses MongoDB as its database. The `application.yaml` file is already pre-configured. If you don't have it installed you can [download it from here.](https://www.mongodb.com/try/download/community)
-
-### MongoDB Compass
-You may need this for editing data on the database directly so I strongly suggest having this installed on your local environment as well. You can [download the application from here.](https://www.mongodb.com/try/download/compass)
-
-### Firebase Storage
-CineVerse Application uses Firebase for storing images like profile pictures & project photos.
-
-To configure Firebase Storage:
-
-- Create a new project from [Firebase Console.](https://console.firebase.google.com/)
-
-- Go to Project Settings -> Service Accounts -> Firebase Admin SDK -> Generate new private key.
-
-- Replace `src/main/resources/cloud/firebase.json` with your downloaded JSON file. Keep in mind that it should be named as `firebase.json`.
-
-- Enable Firebase Storage.
-
-- Update the `BUCKET_NAME` constant in `src/main/java/com/sefaunal/cineverse/Utils/ImageUtils.java` to match your Firebase project's bucket name.
-
-```java
-private static final String BUCKET_NAME = "resumebuilder-f10a4.appspot.com";
+```
+backend/    REST API: Java 25, Spring Boot 4.2, MongoDB
+frontend/   Arayüz: Nuxt 4, Vue 3, TypeScript, Tailwind CSS 4
+deploy/     docker-compose.yaml ve .env.example
+docs/       api.md: backend ile frontend arasındaki sözleşme
+data/       Görseller ve veritabanı (git'e girmez, kurulumda oluşturulur)
 ```
 
-<br>
+Dışarıya yalnızca frontend'in portu açılır; `/api` ve `/media` isteklerini backend'e o iletir.
 
-## Accessing Admin Panel
-If you would like to access admin panel you'll need to:
+## Docker ile kurulum
 
-- Run the project.
+Docker ve Compose eklentisi yeterlidir. Örnekte uygulama `/cineverse` klasöründedir.
 
-- Access the application via browser from `http://localhost:8080/`.
+```bash
+git clone https://github.com/sefaunal/CineVerse.git /cineverse
+cd /cineverse
 
-- Create an account.
+# Kalıcı verinin duracağı klasörler. Görselleri 1000:1000 kullanıcısı yazar.
+mkdir -p data/images data/mongo
+sudo chown 1000:1000 data/images
 
-- Change user's role to `ADMIN` from MongoDB Compass.
+cp deploy/.env.example deploy/.env
+```
 
-![Screenshot 2025-04-11 at 14 08 35](https://github.com/user-attachments/assets/bdc61cf1-9eee-4037-8113-84811850d24b)
+`deploy/.env` dosyasını açıp şunları doldurun:
 
-<br>
+| Değişken | Değer |
+|---|---|
+| `MONGO_PASSWORD` | `openssl rand -hex 24` çıktısı |
+| `CINEVERSE_REMEMBER_ME_KEY` | `openssl rand -hex 32` çıktısı |
+| `CINEVERSE_ADMIN_USERNAME`, `_EMAIL`, `_PASSWORD` | İlk yöneticinin bilgileri |
 
-## Screenshots
+Diğer ayarların açıklaması dosyanın içindedir. Sonra başlatın:
 
-### <p align="center">Home Page</p>
-![Screenshot 2025-04-11 at 14 14 22](https://github.com/user-attachments/assets/fbee3d4f-72cd-46e2-8638-040ef1920fda)
+```bash
+docker compose -f deploy/docker-compose.yaml up -d --build
+```
 
-### <p align="center">Login Page</p>
-![Screenshot 2025-04-11 at 14 07 56](https://github.com/user-attachments/assets/af401422-4331-4ae9-ba13-7015654a18b9)
+Site `http://localhost:3000` adresinde açılır. Portu `CINEVERSE_PORT` ile değiştirebilirsiniz.
 
-### <p align="center">404 Page</p>
-<img width="1840" alt="7" src="https://github.com/user-attachments/assets/2d8e20e0-2b8b-4b9a-936d-27954d46011b" />
+Başlamazsa `docker compose -f deploy/docker-compose.yaml logs backend` nedenini söyler. Sık görülenler: klasörler oluşturulmamıştır, `data/images` klasörünün sahibi `CINEVERSE_UID:CINEVERSE_GID` ile aynı değildir ya da `.env` içinde zorunlu bir değer boştur.
 
-### <p align="center">Profile Details Page</p>
-![Screenshot 2025-04-11 at 14 14 07](https://github.com/user-attachments/assets/23aa80fd-0631-4362-b45a-e05afbb74e38)
+### İlk yönetici
 
-### <p align="center">Content Panel Page</p>
-![Screenshot 2025-04-11 at 14 11 49](https://github.com/user-attachments/assets/96bc5be4-9efb-4009-a073-83f0302ecda2)
+Üç `CINEVERSE_ADMIN_*` değeri de doluysa ve veritabanında hiç yönetici yoksa hesap açılışta oluşturulur. Hesap oluştuktan sonra parolayı `.env` dosyasından silebilirsiniz. Giriş yapınca önce tür ve dil, sonra ilk filmi ekleyin.
 
-### <p align="center">Movie Details Page</p>
-![Screenshot 2025-04-11 at 14 14 31](https://github.com/user-attachments/assets/aac07198-75ed-45f4-93a4-c225ddc52718)
+### HTTPS
 
-![Screenshot 2025-04-11 at 14 29 10](https://github.com/user-attachments/assets/cae41427-3612-498f-aae1-90b5750fb6cf)
+Siteyi internete açarken önüne nginx ya da Caddy gibi bir ters vekil koyun ve `deploy/.env` içinde şunları ayarlayın:
+
+```
+CINEVERSE_COOKIE_SECURE=true
+CINEVERSE_TRUST_PROXY=true
+CINEVERSE_PUBLIC_URL=https://film.ornek.com
+```
+
+Ters vekil `X-Forwarded-For` başlığını yazmalı ve en az 16 MB gövdeye izin vermelidir (nginx: `client_max_body_size 16m`). Port da yalnızca vekile açık olmalıdır; `CINEVERSE_TRUST_PROXY=true` iken siteye doğrudan ulaşan biri IP adresini taklit edebilir.
+
+### Yedekleme
+
+Her şey `data/` klasöründedir. En basit yol, servisleri durdurup klasörü kopyalamaktır:
+
+```bash
+docker compose -f deploy/docker-compose.yaml stop
+sudo tar czf cineverse-yedek.tar.gz data
+docker compose -f deploy/docker-compose.yaml start
+```
+
+MongoDB çalışırken `data/mongo` klasörünü kopyalamayın, yedek bozuk olabilir. Durdurmadan yedek almak için veritabanını `mongodump` ile, görselleri dosya kopyasıyla alın:
+
+```bash
+docker compose -f deploy/docker-compose.yaml exec -T mongo sh -c \
+  'mongodump --quiet --archive --gzip -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db CineVerse' \
+  > cineverse-db.gz
+tar czf cineverse-gorseller.tar.gz data/images
+```
+
+`deploy/.env` dosyasını da saklayın.
+
+## Geliştirme
+
+Java 25, Node.js 24 ve Docker gerekir.
+
+```bash
+# 1. MongoDB
+docker run -d --name cineverse-mongo -p 127.0.0.1:27017:27017 mongo:8.0
+
+# 2. Backend, http://localhost:8080 (görseller depo kökündeki data/images klasörüne yazılır)
+cd backend
+export CINEVERSE_REMEMBER_ME_KEY=yalnizca-gelistirme-icin-uzun-bir-anahtar
+export CINEVERSE_ADMIN_USERNAME=admin CINEVERSE_ADMIN_EMAIL=admin@example.com CINEVERSE_ADMIN_PASSWORD=admin-parola
+./mvnw spring-boot:run
+
+# 3. Frontend, http://localhost:3000 (ayrı bir terminalde)
+cd frontend
+npm install
+npm run dev
+```
+
+Frontend, backend adresini `NUXT_BACKEND_URL` değişkeninden alır; varsayılanı `http://localhost:8080`.
+
+## Testler
+
+```bash
+cd backend && ./mvnw test        # Docker ister, MongoDB'yi kendisi başlatır
+cd frontend && npm run typecheck
+cd frontend && npm test          # birim testleri
+cd frontend && npm run test:e2e  # Playwright; çalışan bir site ister
+```
+
+## Lisans
+
+[GPL-3.0](LICENSE)

@@ -83,6 +83,11 @@ public final class ThemeExtractor {
         double accentHue = second != null ? second.h() : companionHue(background.h());
         double accentChroma = second != null ? Math.max(second.c(), 0.14) : 0.15;
         boolean darkBackground = luminance(ink) > luminance(bg);
+        if (!darkBackground && isYellow(accentHue) && !isYellow(background.h())) {
+            // Açık zeminde vurgu koyulaşır; koyu sarı çamur rengine döner. Zeminin kendi koyu tonu daha temizdir.
+            accentHue = background.h();
+            accentChroma = 0.15;
+        }
         Oklch accentColor = new Oklch(darkBackground ? 0.74 : 0.46, accentChroma, accentHue);
         while (contrast(bg, accentColor.toRgb()) < ACCENT_CONTRAST && accentColor.l() > 0.05 && accentColor.l() < 0.98) {
             accentColor = new Oklch(accentColor.l() + (darkBackground ? 0.02 : -0.02), accentColor.c(), accentHue);
@@ -120,6 +125,10 @@ public final class ThemeExtractor {
         return 0.2126 * Oklch.toLinear(rgb >> 16 & 0xFF)
                 + 0.7152 * Oklch.toLinear(rgb >> 8 & 0xFF)
                 + 0.0722 * Oklch.toLinear(rgb & 0xFF);
+    }
+
+    private static boolean isYellow(double hue) {
+        return hue >= 60 && hue <= 115;
     }
 
     /** Tek renkli afişlerde vurgu: sıcak zemine komşu ton, soğuk zemine mercan. */
