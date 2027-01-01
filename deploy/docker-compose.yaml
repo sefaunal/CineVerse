@@ -1,0 +1,77 @@
+# Kurulum (depo kök klasöründe):
+#   mkdir -p data/images data/mongo
+#   cp deploy/.env.example deploy/.env      # değerleri doldurun
+#   docker compose -f deploy/docker-compose.yaml up -d --build
+#
+# Kalıcı her şey makinedeki data/ klasöründedir; yedek almak için servisleri durdurup bu klasörü kopyalayın.
+
+name: cineverse
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  frontend:
+    build: ../frontend
+    image: cineverse-frontend
+    restart: unless-stopped
+    ports:
+      - "${CINEVERSE_PORT:-3000}:3000"
+    environment:
+      NUXT_BACKEND_URL: http://backend:8080
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging: *logging
+
+  backend:
+    build: ../backend
+    image: cineverse-backend
+    restart: unless-stopped
+    # Görselleri makinede bu kullanıcı yazar; data/images klasörünün sahibiyle aynı olmalı.
+    user: "${CINEVERSE_UID:-1000}:${CINEVERSE_GID:-1000}"
+    environment:
+      SPRING_MONGODB_URI: "mongodb://${MONGO_USERNAME:?deploy/.env içinde MONGO_USERNAME tanımlayın}:${MONGO_PASSWORD:?deploy/.env içinde MONGO_PASSWORD tanımlayın}@mongo:27017/CineVerse?authSource=admin"
+      CINEVERSE_DATA_DIR: /data
+      CINEVERSE_REMEMBER_ME_KEY: "${CINEVERSE_REMEMBER_ME_KEY:?deploy/.env içinde CINEVERSE_REMEMBER_ME_KEY tanımlayın (openssl rand -hex 32)}"
+      CINEVERSE_COOKIE_SECURE: "${CINEVERSE_COOKIE_SECURE:-false}"
+      CINEVERSE_ADMIN_USERNAME: "${CINEVERSE_ADMIN_USERNAME:-}"
+      CINEVERSE_ADMIN_EMAIL: "${CINEVERSE_ADMIN_EMAIL:-}"
+      CINEVERSE_ADMIN_PASSWORD: "${CINEVERSE_ADMIN_PASSWORD:-}"
+    volumes:
+      - type: bind
+        source: ${CINEVERSE_HOST_DATA_DIR:-../data}/images
+        target: /data/images
+        bind:
+          # Klasör yoksa Docker onu root sahipliğinde sessizce açmasın, anlaşılır bir hata versin.
+          create_host_path: false
+    depends_on:
+      mongo:
+        condition: service_healthy
+    stop_grace_period: 30s
+    logging: *logging
+
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: "${MONGO_USERNAME:?deploy/.env içinde MONGO_USERNAME tanımlayın}"
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_PASSWORD:?deploy/.env içinde MONGO_PASSWORD tanımlayın}"
+    volumes:
+      - type: bind
+        source: ${CINEVERSE_HOST_DATA_DIR:-../data}/mongo
+        target: /data/db
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      start_interval: 3s
+      retries: 3
+    stop_grace_period: 30s
+    logging: *logging

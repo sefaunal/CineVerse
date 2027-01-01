@@ -1,0 +1,58 @@
+package com.sefaunal.cineverse.auth;
+
+import com.sefaunal.cineverse.user.Role;
+import com.sefaunal.cineverse.user.User;
+import com.sefaunal.cineverse.user.UserStatus;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+
+import java.util.Collection;
+import java.util.List;
+
+/** Oturumdaki kullanıcı. Oturuma parola özeti olmadan ({@link #withoutPassword()}) konur. */
+public record CurrentUser(String id, String username, String password, Role role, UserStatus status)
+        implements UserDetails {
+
+    static CurrentUser of(User user) {
+        return new CurrentUser(user.id(), user.username(), user.passwordHash(), user.role(), user.status());
+    }
+
+    CurrentUser withoutPassword() {
+        return new CurrentUser(id, username, null, role, status);
+    }
+
+    public boolean isAdmin() {
+        return role == Role.ADMIN;
+    }
+
+    @Override
+    public Collection<? extends GrantedAuthority> getAuthorities() {
+        return List.of(new SimpleGrantedAuthority("ROLE_" + role));
+    }
+
+    @Override
+    public String getUsername() {
+        return username;
+    }
+
+    @Override
+    public String getPassword() {
+        return password;
+    }
+
+    @Override
+    public boolean isAccountNonLocked() {
+        return status != UserStatus.BANNED;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return status == UserStatus.ACTIVE;
+    }
+
+    @Override
+    public String toString() {
+        return "CurrentUser[id=" + id + "]";
+    }
+}

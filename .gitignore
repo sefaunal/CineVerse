@@ -34,3 +34,10 @@ build/
 .DS_Store
 src/.DS_Store
 src/main/.DS_Store
+
+### CineVerse ###
+/data/
+deploy/.env
+node_modules/
+.nuxt/
+.output/

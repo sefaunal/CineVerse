@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: CineVerse
+  mongodb:
+    uri: "mongodb://localhost:27017/CineVerse"
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 16MB
+  jackson:
+    factory:
+      constraints:
+        read:
+          max-document-length: 262144
+  web:
+    resources:
+      add-mappings: false
+
+server:
+  forward-headers-strategy: native
+  shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${cineverse.cookie-secure}
+  tomcat:
+    # Sınırı aşan yüklemede gövde okunmadan bağlantı kapanırsa istemci 413 yerine kopuk bağlantı görür.
+    max-swallow-size: 64MB
+
+management:
+  endpoints:
+    web:
+      discovery:
+        enabled: false
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+cineverse:
+  data-dir: ${CINEVERSE_DATA_DIR:../data}
+  remember-me-key: ${CINEVERSE_REMEMBER_ME_KEY:}
+  cookie-secure: ${CINEVERSE_COOKIE_SECURE:false}
+  admin:
+    username: ${CINEVERSE_ADMIN_USERNAME:}
+    email: ${CINEVERSE_ADMIN_EMAIL:}
+    password: ${CINEVERSE_ADMIN_PASSWORD:}
