@@ -186,7 +186,7 @@ class AdminContentApiTest extends ApiTest {
         client.login(TestApp.ADMIN_USERNAME,
                 TestApp.ADMIN_PASSWORD).expect(200);
         client.csrfToken();
-        return () -> call.apply(client);
+        return () -> retryWhileBusy(() -> call.apply(client));
     }
 
     @Test

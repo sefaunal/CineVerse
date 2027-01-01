@@ -71,6 +71,22 @@ public abstract class ApiTest {
         return TestApp.documentsContaining(database(), text);
     }
 
+    /** A 503 only says that all image slots are taken; clients are told to try again. */
+    protected static Response retryWhileBusy(Callable<Response> call) throws Exception {
+        Response response = call.call();
+        for (int i = 0; response.status() == 503 && i < 500; i++) {
+            response = call.call();
+        }
+        return response;
+    }
+
+    protected static void spinMicros(long micros) {
+        long end = System.nanoTime() + micros * 1000;
+        while (System.nanoTime() < end) {
+            Thread.onSpinWait();
+        }
+    }
+
     protected static ApiClient newClient() {
         return new ApiClient(app);
     }

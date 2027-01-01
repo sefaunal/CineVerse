@@ -1,5 +1,6 @@
 package com.sefaunal.cineverse.movie;
 
+import com.sefaunal.cineverse.common.Ids;
 import com.sefaunal.cineverse.common.Texts;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -28,10 +29,10 @@ record MovieRequest(
         @Pattern(regexp = "(?i)https?://[^\\s/]\\S*", message = "Fragman adresi http:// ya da https:// ile başlamalı.")
         String trailerUrl,
         @NotEmpty(message = "En az bir tür seçin.")
-        List<String> genreIds,
+        List<@Pattern(regexp = Ids.PATTERN, message = "Geçersiz kimlik.") String> genreIds,
         @NotEmpty(message = "En az bir dil seçin.")
-        List<String> languageIds,
-        List<String> actorIds) {
+        List<@Pattern(regexp = Ids.PATTERN, message = "Geçersiz kimlik.") String> languageIds,
+        List<@Pattern(regexp = Ids.PATTERN, message = "Geçersiz kimlik.") String> actorIds) {
 
     MovieRequest {
         title = Texts.strip(title);

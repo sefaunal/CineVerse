@@ -4,6 +4,7 @@ import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -46,6 +47,32 @@ public final class Images {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    public static BufferedImage decode(byte[] file) {
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(file));
+            if (image == null) {
+                throw new AssertionError("not a decodable image");
+            }
+            return image;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Four differently colored quarters, so that every flip and rotation is visible. */
+    public static BufferedImage quarters(int width, int height) {
+        BufferedImage image = solid(width, height, new Color(0xd02020));
+        Graphics2D g = image.createGraphics();
+        g.setColor(new Color(0x20a020));
+        g.fillRect(width / 2, 0, width, height / 2);
+        g.setColor(new Color(0x2020d0));
+        g.fillRect(0, height / 2, width / 2, height);
+        g.setColor(new Color(0xe0e0e0));
+        g.fillRect(width / 2, height / 2, width, height);
+        g.dispose();
+        return image;
     }
 
     /** Still a decodable image: readers ignore bytes after the end marker. */

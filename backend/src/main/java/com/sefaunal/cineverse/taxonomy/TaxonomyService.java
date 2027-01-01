@@ -2,6 +2,7 @@ package com.sefaunal.cineverse.taxonomy;
 
 import com.sefaunal.cineverse.common.ApiException;
 import com.sefaunal.cineverse.common.Keys;
+import com.sefaunal.cineverse.common.ReferenceLock;
 import com.sefaunal.cineverse.common.TurkishOrder;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
@@ -19,9 +20,11 @@ import java.util.regex.Pattern;
 public class TaxonomyService {
 
     private final MongoTemplate mongo;
+    private final ReferenceLock references;
 
-    TaxonomyService(MongoTemplate mongo) {
+    TaxonomyService(MongoTemplate mongo, ReferenceLock references) {
         this.mongo = mongo;
+        this.references = references;
     }
 
     List<Term> list(Taxonomy taxonomy) {
@@ -35,7 +38,9 @@ public class TaxonomyService {
     }
 
     public List<String> findIds(Taxonomy taxonomy, Pattern name) {
-        return mongo.find(Query.query(Criteria.where("nameKey").regex(name)), Term.class, taxonomy.collection).stream()
+        Query query = Query.query(Criteria.where("nameKey").regex(name));
+        query.fields().include("id");
+        return mongo.find(query, Term.class, taxonomy.collection).stream()
                 .map(Term::id).toList();
     }
 
@@ -53,10 +58,13 @@ public class TaxonomyService {
     }
 
     void delete(Taxonomy taxonomy, String id) {
-        if (mongo.exists(Query.query(Criteria.where(taxonomy.movieField).is(id)), "movies")) {
-            throw ApiException.conflict(taxonomy.inUse);
-        }
-        if (mongo.remove(byId(id), Term.class, taxonomy.collection).getDeletedCount() == 0) {
+        long deleted = references.whileDeleting(() -> {
+            if (mongo.exists(Query.query(Criteria.where(taxonomy.movieField).is(id)), "movies")) {
+                throw ApiException.conflict(taxonomy.inUse);
+            }
+            return mongo.remove(byId(id), Term.class, taxonomy.collection).getDeletedCount();
+        });
+        if (deleted == 0) {
             throw ApiException.notFound(taxonomy.notFound);
         }
     }

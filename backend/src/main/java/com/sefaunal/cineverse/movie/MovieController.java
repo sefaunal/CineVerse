@@ -1,5 +1,6 @@
 package com.sefaunal.cineverse.movie;
 
+import com.sefaunal.cineverse.common.Ids;
 import com.sefaunal.cineverse.common.PageResponse;
 import com.sefaunal.cineverse.common.Paging;
 import jakarta.validation.Valid;
@@ -37,14 +38,15 @@ class MovieController {
                                  @RequestParam(defaultValue = "newest") String sort,
                                  @RequestParam(defaultValue = "0") int page,
                                  @RequestParam(defaultValue = "20") int size) {
-        PageResponse<Movie> found = movies.search(q, genreId, actorId, MovieSort.of(sort), new Paging(page, size));
+        PageResponse<Movie> found = movies.search(q, Ids.filter("genreId", genreId),
+                Ids.filter("actorId", actorId), MovieSort.of(sort), new Paging(page, size));
         return new PageResponse<>(assembler.cards(found.items()), found.page(), found.size(), found.totalItems(),
                 found.totalPages());
     }
 
     @GetMapping("/movies/random")
     MovieCard random(@RequestParam(required = false) String exclude) {
-        return assembler.cards(List.of(movies.random(exclude))).getFirst();
+        return assembler.cards(List.of(movies.random(Ids.filter("exclude", exclude)))).getFirst();
     }
 
     @GetMapping("/movies/{id}")

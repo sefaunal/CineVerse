@@ -4,6 +4,7 @@ import com.sefaunal.cineverse.common.ApiException;
 import com.sefaunal.cineverse.common.Keys;
 import com.sefaunal.cineverse.common.PageResponse;
 import com.sefaunal.cineverse.common.Paging;
+import com.sefaunal.cineverse.common.ReferenceLock;
 import com.sefaunal.cineverse.common.TextSearch;
 import com.sefaunal.cineverse.common.TurkishOrder;
 import com.sefaunal.cineverse.media.ImageStorage;
@@ -27,10 +28,12 @@ public class ActorService {
 
     private final MongoTemplate mongo;
     private final ImageStorage images;
+    private final ReferenceLock references;
 
-    ActorService(MongoTemplate mongo, ImageStorage images) {
+    ActorService(MongoTemplate mongo, ImageStorage images, ReferenceLock references) {
         this.mongo = mongo;
         this.images = images;
+        this.references = references;
     }
 
     PageResponse<Actor> search(String q, Paging paging) {
@@ -55,7 +58,9 @@ public class ActorService {
     }
 
     public List<String> findIds(Pattern name) {
-        return mongo.find(Query.query(Criteria.where("nameKey").regex(name)), Actor.class).stream().map(Actor::id).toList();
+        Query query = Query.query(Criteria.where("nameKey").regex(name));
+        query.fields().include("id");
+        return mongo.find(query, Actor.class).stream().map(Actor::id).toList();
     }
 
     Actor create(ActorRequest request, MultipartFile file) {
@@ -87,10 +92,12 @@ public class ActorService {
     }
 
     void delete(String id) {
-        if (mongo.exists(Query.query(Criteria.where("actorIds").is(id)), "movies")) {
-            throw ApiException.conflict("Bu oyuncu en az bir filmde yer alıyor, silinemez.");
-        }
-        Actor deleted = mongo.findAndRemove(byId(id), Actor.class);
+        Actor deleted = references.whileDeleting(() -> {
+            if (mongo.exists(Query.query(Criteria.where("actorIds").is(id)), "movies")) {
+                throw ApiException.conflict("Bu oyuncu en az bir filmde yer alıyor, silinemez.");
+            }
+            return mongo.findAndRemove(byId(id), Actor.class);
+        });
         if (deleted == null) {
             throw actorNotFound();
         }

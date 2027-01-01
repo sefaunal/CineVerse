@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import tools.jackson.databind.JsonNode;
+
 import java.util.List;
 import java.util.Map;
 
@@ -109,6 +111,22 @@ class AccessControlTest extends ApiTest {
                 "/movies/" + id + "/comments", "/actors", "/genres", "/languages")) {
             anonymous.get(path).expect(200);
         }
+    }
+
+    @Test
+    void publicEndpointsAnswerHead() {
+        JsonNode movie = createMovie("Film");
+        String id = movie.path("id").asString();
+        String actorId = actor("Ada");
+        for (String path : List.of("/movies", "/movies?q=film&size=5", "/movies/random", "/movies/" + id,
+                "/movies/" + id + "/similar", "/movies/" + id + "/comments", "/actors", "/actors/" + actorId,
+                "/genres", "/languages", "/auth/me", movie.path("posterUrl").asString(), "/actuator/health")) {
+            Response head = anonymous.head(path).expect(200);
+            assertThat(head.body()).as(path).isEmpty();
+            assertThat(head.header("Content-Type")).as(path).isEqualTo(anonymous.get(path).header("Content-Type"));
+        }
+        assertThat(anonymous.head("/movies/65a000000000000000000001").status()).isEqualTo(404);
+        assertThat(anonymous.head("/admin/users").status()).isEqualTo(401);
     }
 
     @Test

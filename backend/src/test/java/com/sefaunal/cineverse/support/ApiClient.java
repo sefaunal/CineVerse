@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /** One browser: its own cookie jar, and the CSRF handling a single page app does. */
@@ -29,15 +30,34 @@ public final class ApiClient {
             .build();
     private static final JsonMapper JSON = JsonMapper.shared();
 
+    private static final AtomicInteger VISITORS = new AtomicInteger();
+
     private final URI base;
+    /** The app sees what the frontend proxy reports; separate addresses keep the login limits of the tests apart. */
+    private final String ip;
     private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
 
     public ApiClient(TestApp app) {
+        this(app, nextIp());
+    }
+
+    public ApiClient(TestApp app, String ip) {
         this.base = URI.create(app.baseUrl());
+        this.ip = ip;
+    }
+
+    /** An address no other client of this run uses. */
+    public static String nextIp() {
+        int n = VISITORS.incrementAndGet();
+        return "198.18." + n / 250 + "." + (n % 250 + 1);
     }
 
     public Response get(String path) {
         return send("GET", path, null, null, null);
+    }
+
+    public Response head(String path) {
+        return send("HEAD", path, null, null, null);
     }
 
     public Response post(String path) {
@@ -76,7 +96,8 @@ public final class ApiClient {
         HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60))
                 .method(method, body == null ? BodyPublishers.noBody() : BodyPublishers.ofByteArray(body))
                 // Contract: messages are Turkish whatever the browser asks for.
-                .header("Accept-Language", "en-US");
+                .header("Accept-Language", "en-US")
+                .header("X-Forwarded-For", ip);
         if (contentType != null) {
             request.header("Content-Type", contentType);
         }

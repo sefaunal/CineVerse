@@ -1,6 +1,7 @@
 package com.sefaunal.cineverse.media;
 
 import com.sefaunal.cineverse.common.ApiException;
+import com.sefaunal.cineverse.common.Gate;
 import com.sefaunal.cineverse.config.CineVerseProperties;
 import com.sefaunal.cineverse.config.StartupException;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -26,7 +28,12 @@ public class ImageStorage {
     private static final Logger LOG = LoggerFactory.getLogger(ImageStorage.class);
     private static final Pattern FILE_NAME = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.(jpg|png)");
 
+    /** Renk çıkarmak için yeterli. */
+    private static final int PREVIEW_SIZE = 160;
+    private static final int MAX_CONCURRENT_DECODES = 2;
+
     private final Path root;
+    private final Gate decoding = new Gate(MAX_CONCURRENT_DECODES, Duration.ofSeconds(10));
 
     /** @param preview küçültülmüş görsel, renk çıkarmak için */
     public record StoredImage(String fileName, BufferedImage preview) {
@@ -53,29 +60,46 @@ public class ImageStorage {
         return file == null || file.isEmpty();
     }
 
+    /** Afiş ve oyuncu fotoğrafı: pikseller olduğu gibi kalır, üst veriler atılır. */
     public StoredImage store(MultipartFile file) {
-        if (isMissing(file)) {
-            throw ApiException.invalid("image", "Görsel zorunlu.");
-        }
-        try {
-            return store(file.getBytes());
+        requirePresent(file);
+        try (Gate turn = decoding.enter()) {
+            CleanImage image = CleanImage.of(file.getBytes());
+            BufferedImage preview = ImageDecoder.decode(image, PREVIEW_SIZE);
+            return new StoredImage(write(image), preview);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    public StoredImage store(byte[] content) {
-        ImageDecoder.Decoded decoded = ImageDecoder.decode(content);
-        String fileName = UUID.randomUUID() + "." + decoded.format().extension();
+    public StoredImage storeAvatar(MultipartFile file) {
+        requirePresent(file);
+        try (Gate turn = decoding.enter()) {
+            CleanImage image = CleanImage.of(file.getBytes());
+            BufferedImage picture = ImageDecoder.decode(image, AvatarEncoder.MAX_SIZE);
+            return new StoredImage(write(AvatarEncoder.encode(picture, image.orientation())), picture);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void requirePresent(MultipartFile file) {
+        if (isMissing(file)) {
+            throw ApiException.invalid("image", "Görsel zorunlu.");
+        }
+    }
+
+    private String write(CleanImage image) throws IOException {
+        String fileName = UUID.randomUUID() + "." + image.format().extension();
         Path temporary = root.resolve(fileName + ".tmp");
         try {
-            Files.write(temporary, content);
+            Files.write(temporary, image.content());
             Files.move(temporary, root.resolve(fileName), StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             deleteQuietly(temporary);
-            throw new UncheckedIOException(e);
+            throw e;
         }
-        return new StoredImage(fileName, decoded.preview());
+        return fileName;
     }
 
     /** Veritabanı yazımı başarısız olursa az önce kaydedilen dosyayı geri alır. */

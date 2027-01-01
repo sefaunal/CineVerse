@@ -1,5 +1,6 @@
 package com.sefaunal.cineverse.user;
 
+import com.sefaunal.cineverse.auth.PasswordAttempts;
 import com.sefaunal.cineverse.common.ApiException;
 import com.sefaunal.cineverse.common.Keys;
 import com.sefaunal.cineverse.common.PageResponse;
@@ -34,12 +35,15 @@ public class UserService {
     private final UserRepository users;
     private final MongoTemplate mongo;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordAttempts attempts;
     private final ImageStorage images;
 
-    UserService(UserRepository users, MongoTemplate mongo, PasswordEncoder passwordEncoder, ImageStorage images) {
+    UserService(UserRepository users, MongoTemplate mongo, PasswordEncoder passwordEncoder, PasswordAttempts attempts,
+                ImageStorage images) {
         this.users = users;
         this.mongo = mongo;
         this.passwordEncoder = passwordEncoder;
+        this.attempts = attempts;
         this.images = images;
     }
 
@@ -61,7 +65,7 @@ public class UserService {
         return users.insert(new User(null, request.firstName(), request.lastName(), request.username(),
                 Keys.ofAccount(request.username()), request.email(), Keys.ofAccount(request.email()),
                 User.searchKey(request.firstName(), request.lastName(), request.username(), request.email()),
-                passwordEncoder.encode(request.password()), role, UserStatus.ACTIVE, null,
+                passwordEncoder.encode(request.password()), 0, role, UserStatus.ACTIVE, null,
                 Instant.now().truncatedTo(ChronoUnit.MILLIS)));
     }
 
@@ -79,13 +83,13 @@ public class UserService {
                 .set("searchKey", User.searchKey(request.firstName(), request.lastName(), user.username(), request.email())));
     }
 
-    void changePassword(String id, String currentPassword, String newPassword) {
+    User changePassword(String id, String currentPassword, String newPassword) {
         requirePassword(id, currentPassword, "currentPassword");
-        update(id, Update.update("passwordHash", passwordEncoder.encode(newPassword)));
+        return update(id, Update.update("passwordHash", passwordEncoder.encode(newPassword)).inc("credentialsVersion"));
     }
 
     User changeAvatar(String id, MultipartFile file) {
-        StoredImage image = images.store(file);
+        StoredImage image = images.storeAvatar(file);
         User previous = images.keepIfSaved(image, () -> {
             User old = mongo.findAndModify(byId(id), Update.update("avatarImage", image.fileName()), User.class);
             if (old == null) {
@@ -150,7 +154,7 @@ public class UserService {
 
     private User requirePassword(String id, String password, String field) {
         User user = get(id);
-        if (!passwordEncoder.matches(password, user.passwordHash())) {
+        if (!attempts.verifyOwn(id, () -> passwordEncoder.matches(password, user.passwordHash()))) {
             throw ApiException.invalid(field, "Parola yanlış.");
         }
         return user;

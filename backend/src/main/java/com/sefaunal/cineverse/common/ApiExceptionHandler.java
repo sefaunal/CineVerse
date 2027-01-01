@@ -36,7 +36,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<Object> handle(ApiException e) {
-        return respond(Problems.of(e.status(), e.getMessage(), e.errors()));
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(e.status());
+        if (e.retryAfter() != null) {
+            response.header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfter().toSeconds() + 1));
+        }
+        return response.body(Problems.of(e.status(), e.getMessage(), e.errors()));
     }
 
     /** İki eşzamanlı istek aynı adı yazarsa ikincisini benzersiz indeks durdurur. */

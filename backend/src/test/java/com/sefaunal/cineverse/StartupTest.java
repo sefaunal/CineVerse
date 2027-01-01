@@ -30,7 +30,9 @@ class StartupTest {
     void refusesToStartWithoutARememberMeKey() {
         Map<String, String> env = environment();
         env.remove("CINEVERSE_REMEMBER_ME_KEY");
-        assertThatThrownBy(() -> TestApp.start(env).close()).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> TestApp.start(env).close())
+                .hasStackTraceContaining("CINEVERSE_REMEMBER_ME_KEY")
+                .hasStackTraceContaining("32");
     }
 
     @ParameterizedTest
@@ -38,7 +40,9 @@ class StartupTest {
     void refusesToStartWithAShortRememberMeKey(int length) {
         Map<String, String> env = environment();
         env.put("CINEVERSE_REMEMBER_ME_KEY", "k".repeat(length));
-        assertThatThrownBy(() -> TestApp.start(env).close()).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> TestApp.start(env).close())
+                .hasStackTraceContaining("CINEVERSE_REMEMBER_ME_KEY")
+                .hasStackTraceContaining("32");
     }
 
     @Test

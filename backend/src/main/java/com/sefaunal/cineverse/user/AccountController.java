@@ -1,7 +1,7 @@
 package com.sefaunal.cineverse.user;
 
 import com.sefaunal.cineverse.auth.CurrentUser;
-import com.sefaunal.cineverse.auth.SessionTerminator;
+import com.sefaunal.cineverse.auth.UserSessions;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -22,9 +22,9 @@ import org.springframework.web.multipart.MultipartFile;
 class AccountController {
 
     private final UserService users;
-    private final SessionTerminator sessions;
+    private final UserSessions sessions;
 
-    AccountController(UserService users, SessionTerminator sessions) {
+    AccountController(UserService users, UserSessions sessions) {
         this.users = users;
         this.sessions = sessions;
     }
@@ -43,8 +43,11 @@ class AccountController {
 
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void changePassword(@AuthenticationPrincipal CurrentUser me, @Valid @RequestBody PasswordChange request) {
-        users.changePassword(me.id(), request.currentPassword(), request.newPassword());
+    void changePassword(@AuthenticationPrincipal CurrentUser me, @Valid @RequestBody PasswordChange change,
+                        HttpServletRequest request, HttpServletResponse response) {
+        User user = users.changePassword(me.id(), change.currentPassword(), change.newPassword());
+        // Diğer oturumlar eski sürümde kalıp düşer; değişikliği yapan oturum yenisini alır.
+        sessions.save(user, request, response);
     }
 
     @PutMapping("/avatar")

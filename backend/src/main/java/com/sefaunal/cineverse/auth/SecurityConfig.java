@@ -40,6 +40,8 @@ import java.time.Duration;
 @Configuration
 class SecurityConfig {
 
+    private static final String[] CATALOG = {
+            "/api/v1/movies/**", "/api/v1/actors/**", "/api/v1/genres", "/api/v1/languages"};
     private static final int MIN_KEY_LENGTH = 32;
     private static final Duration REMEMBER_ME = Duration.ofDays(7);
 
@@ -62,15 +64,15 @@ class SecurityConfig {
     SecurityFilterChain api(HttpSecurity http, AuthenticationManager authenticationManager,
                             SecurityContextRepository securityContextRepository,
                             CookieCsrfTokenRepository csrfTokenRepository,
-                            TokenBasedRememberMeServices rememberMe, UserRepository users, SessionTerminator sessions,
+                            TokenBasedRememberMeServices rememberMe, UserRepository users, UserSessions sessions,
                             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
         return http
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole(Role.ADMIN.name())
-                        .requestMatchers(HttpMethod.GET, "/api/v1/movies/**", "/api/v1/actors/**",
-                                "/api/v1/genres", "/api/v1/languages").permitAll()
+                        .requestMatchers(HttpMethod.GET, CATALOG).permitAll()
+                        .requestMatchers(HttpMethod.HEAD, CATALOG).permitAll()
                         .anyRequest().authenticated())
                 .authenticationManager(authenticationManager)
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
@@ -89,7 +91,7 @@ class SecurityConfig {
 
     @Bean
     PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new LimitedPasswordEncoder(new BCryptPasswordEncoder());
     }
 
     @Bean

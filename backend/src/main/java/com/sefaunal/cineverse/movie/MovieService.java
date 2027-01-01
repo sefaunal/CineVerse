@@ -7,6 +7,7 @@ import com.sefaunal.cineverse.common.ApiException;
 import com.sefaunal.cineverse.common.Keys;
 import com.sefaunal.cineverse.common.PageResponse;
 import com.sefaunal.cineverse.common.Paging;
+import com.sefaunal.cineverse.common.ReferenceLock;
 import com.sefaunal.cineverse.common.TextSearch;
 import com.sefaunal.cineverse.common.TurkishOrder;
 import com.sefaunal.cineverse.media.ImageStorage;
@@ -21,13 +22,13 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 @Service
@@ -42,14 +43,16 @@ class MovieService {
     private final TaxonomyService taxonomies;
     private final CommentService comments;
     private final ImageStorage images;
+    private final ReferenceLock references;
 
     MovieService(MongoTemplate mongo, ActorService actors, TaxonomyService taxonomies, CommentService comments,
-                 ImageStorage images) {
+                 ImageStorage images, ReferenceLock references) {
         this.mongo = mongo;
         this.actors = actors;
         this.taxonomies = taxonomies;
         this.comments = comments;
         this.images = images;
+        this.references = references;
     }
 
     PageResponse<Movie> search(String q, String genreId, String actorId, MovieSort sort, Paging paging) {
@@ -57,10 +60,10 @@ class MovieService {
         if (sort == MovieSort.TITLE) {
             query.collation(TurkishOrder.COLLATION);
         }
-        if (StringUtils.hasText(genreId)) {
+        if (genreId != null) {
             query.addCriteria(Criteria.where("genreIds").is(genreId));
         }
-        if (StringUtils.hasText(actorId)) {
+        if (actorId != null) {
             query.addCriteria(Criteria.where("actorIds").is(actorId));
         }
         Pattern text = TextSearch.containing(q);
@@ -82,7 +85,7 @@ class MovieService {
     }
 
     Movie random(String exclude) {
-        Movie movie = StringUtils.hasText(exclude) ? sample(Criteria.where("id").ne(exclude)) : null;
+        Movie movie = exclude != null ? sample(Criteria.where("id").ne(exclude)) : null;
         if (movie == null) {
             // Dışlanan film tek filmse yine o döner; 404 yalnızca katalog boşken.
             movie = sample(new Criteria());
@@ -105,17 +108,17 @@ class MovieService {
     }
 
     Movie create(MovieRequest request, MultipartFile poster) {
-        requireValid(request);
+        requireReleaseDate(request);
         StoredImage image = images.store(poster);
-        return images.keepIfSaved(image, () -> mongo.insert(new Movie(null, request.title(), Keys.ofName(request.title()),
+        return images.keepIfSaved(image, () -> saveReferencing(request, () -> mongo.insert(new Movie(null, request.title(), Keys.ofName(request.title()),
                 request.description(), request.releaseDate(), request.rating().doubleValue(), request.trailerUrl(), image.fileName(),
                 ThemeExtractor.extract(image.preview()), request.genreIds(), request.languageIds(), request.actorIds(),
-                Instant.now().truncatedTo(ChronoUnit.MILLIS))));
+                Instant.now().truncatedTo(ChronoUnit.MILLIS)))));
     }
 
     Movie update(String id, MovieRequest request, MultipartFile poster) {
         get(id);
-        requireValid(request);
+        requireReleaseDate(request);
         Update update = new Update()
                 .set("title", request.title())
                 .set("titleKey", Keys.ofName(request.title()))
@@ -131,7 +134,7 @@ class MovieService {
             if (image != null) {
                 update.set("posterImage", image.fileName()).set("theme", ThemeExtractor.extract(image.preview()));
             }
-            Movie old = mongo.findAndModify(byId(id), update, Movie.class);
+            Movie old = saveReferencing(request, () -> mongo.findAndModify(byId(id), update, Movie.class));
             if (old == null) {
                 throw movieNotFound();
             }
@@ -152,10 +155,20 @@ class MovieService {
         images.delete(deleted.posterImage());
     }
 
-    private void requireValid(MovieRequest request) {
+    private <T> T saveReferencing(MovieRequest request, Supplier<T> save) {
+        return references.whileReferencing(() -> {
+            requireReferences(request);
+            return save.get();
+        });
+    }
+
+    private static void requireReleaseDate(MovieRequest request) {
         if (request.releaseDate().isBefore(EARLIEST_RELEASE) || request.releaseDate().isAfter(LATEST_RELEASE)) {
             throw ApiException.invalid("releaseDate", "Geçerli bir yayın tarihi girin.");
         }
+    }
+
+    private void requireReferences(MovieRequest request) {
         if (taxonomies.findAll(Taxonomy.GENRE, request.genreIds()).size() != request.genreIds().size()) {
             throw ApiException.invalid("genreIds", "Seçilen türlerden biri bulunamadı.");
         }

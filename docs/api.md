@@ -30,7 +30,9 @@ backend ──> /data/images   (makinedeki klasör, bind mount)
 - Kök: `/api/v1`. JSON, alan adları camelCase. Kimlikler string.
 - Sayfalı yanıt: `{ "items": [], "page": 0, "size": 20, "totalItems": 0, "totalPages": 0 }`. `page` 0'dan başlar; negatifse 400. `size` varsayılan 20, 1-100 dışıysa 400.
 - Hata: RFC 9457 `application/problem+json` (`type`, `title`, `status`, `detail`). Doğrulama hatası 400 ve ek olarak `errors: { "alan": "mesaj" }`. Mesajlar Türkçe. İç ayrıntı (istisna adı, stack) sızmaz.
-- 401 oturum yok, 403 yetki yok ya da CSRF eksik, 404 kayıt yok, 409 çakışma, 413 dosya büyük, 415 görsel türü desteklenmiyor.
+- 401 oturum yok, 403 yetki yok ya da CSRF eksik, 404 kayıt yok, 409 çakışma, 413 dosya büyük, 415 görsel türü desteklenmiyor, 429 çok fazla parola denemesi, 503 görsel işleme ya da parola doğrulama sırası dolu (`Retry-After` ile).
+- Kimlikler yalnızca 24 haneli küçük harfli hex olarak kabul edilir. Başka biçim yolda 404, gövdede ya da sorgu süzgecinde 400.
+- Herkese açık GET uçları HEAD isteğini de kabul eder.
 - Entity hiçbir zaman istek ya da yanıt gövdesi olmaz; ayrı DTO (record) kullanılır. Parola özeti hiçbir yanıtta yer almaz.
 - Arama metni regex olarak yorumlanmaz (kaçışlanır), büyük/küçük harf duyarsızdır, parçalı eşleşir.
 
@@ -39,6 +41,9 @@ backend ──> /data/images   (makinedeki klasör, bind mount)
 - Sunucu oturumu, HttpOnly + SameSite=Lax çerez. `rememberMe: true` ise 7 günlük remember-me çerezi.
 - CSRF: `XSRF-TOKEN` çerezi (JS okuyabilir), değiştiren her istekte `X-XSRF-TOKEN` başlığı. Giriş ve kayıt dahil.
 - `GET /api/v1/auth/csrf` → 204, çerezi bırakır.
+- Parola denemesi sınırı: aynı kullanıcı adı + istemci IP'si için 15 dakikada 10 hatalı denemeden sonra 429 ve `Retry-After`. Var olmayan kullanıcı adları da aynı sayılır, başarılı giriş sayacı sıfırlar. `/me` altındaki parola doğrulamaları da (kullanıcı başına) aynı sınıra tabidir. Kullanıcı adı tek başına kilitlenmez.
+- Parola değişince değişikliği yapan oturum sürer, kullanıcının diğer tüm oturumları ve remember-me çerezleri geçersiz olur.
+- İstemci IP'si frontend vekilinin yazdığı `X-Forwarded-For` başlığından alınır.
 - Girişte oturum kimliği yenilenir. Engellenen, kapatılan ya da rolü değişen kullanıcının açık oturumu bir sonraki istekte yeni durumu görür (engelli/kapalı → oturum düşer, 401).
 
 | Uç | Erişim | Açıklama |
@@ -95,13 +100,15 @@ Kurallar: ad ve soyad 1-75, kullanıcı adı 2-75 (`[A-Za-z0-9._-]`), e-posta ge
 | `PUT /admin/users/{id}/role` | `{role}` → 200 `AdminUser` |
 | `PUT /admin/users/{id}/status` | `{status: "ACTIVE"\|"BANNED"}` → 200 `AdminUser` |
 
-- Film `data`: `{title 1-200, description 1-5000, releaseDate, rating 0-10, trailerUrl|null (yalnızca http/https), genreIds 1+, languageIds 1+, actorIds}`. Bilinmeyen kimlik 400.
+- Film `data`: `{title 1-200, description 1-5000, releaseDate, rating 0-10, trailerUrl|null (yalnızca http/https), genreIds 1+, languageIds 1+, actorIds}`. Bilinmeyen kimlik 400. Silme ile aynı anda kaydetme, filmde silinmiş bir oyuncu, tür ya da dil bırakamaz.
 - Aynı ad (film, oyuncu, tür, dil; büyük/küçük harf duyarsız) 409.
 - Yönetici kendi rolünü ve durumunu değiştiremez: 409.
 
 ## Görseller
 
-- JPEG ve PNG, en çok 15 MB ve 40 megapiksel. Tür içerikten anlaşılır, istemcinin başlığına güvenilmez; çözülemeyen dosya 415.
+- JPEG ve PNG, en çok 15 MB ve 40 megapiksel. 50'den fazla taraması (SOS) olan JPEG 415. Aynı anda en çok 2 görsel işlenir, sıra dolarsa 503.
+- Avatar sunucuda en çok 512 piksel kenara küçültülüp yeniden kodlanır. Afiş ve oyuncu fotoğraflarından EXIF/GPS, yorum ve benzeri üst veriler ile dosya sonuna eklenmiş veriler atılır. Her durumda fotoğrafın EXIF yönü korunarak doğru görünür.
+- Tür içerikten anlaşılır, istemcinin başlığına güvenilmez; çözülemeyen dosya 415.
 - Dosya adı sunucuda üretilir (UUID); istemcinin verdiği ad hiç kullanılmaz. Kayıt geçici dosya + atomik taşıma ile yapılır.
 - `GET /media/images/{dosya}` → görsel, `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`. Kök klasör dışına çıkılamaz.
 - Yanıtlardaki adresler görelidir: `/media/images/....jpg`.

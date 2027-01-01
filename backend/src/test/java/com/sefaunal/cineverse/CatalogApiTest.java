@@ -164,6 +164,16 @@ class CatalogApiTest extends ApiTest {
     }
 
     @Test
+    void titlesAreSortedByTheTurkishAlphabet() {
+        String genreId = genre("Dram");
+        String languageId = language("Türkçe");
+        List<String> sorted = List.of("Ceviz", "Çam", "Dal", "Gaz", "Ğ", "Hal", "Ilgaz", "İzmir", "Jale",
+                "Oba", "Öz", "Para", "Sal", "Şal", "Tuz", "Uç", "Üç", "Var");
+        sorted.reversed().forEach(title -> createMovie(movieData(title, genreId, languageId)));
+        assertThat(titles("sort=title")).containsExactlyElementsOf(sorted);
+    }
+
+    @Test
     void unknownSortIsNotAServerError() {
         assertThat(anonymous.get("/movies?sort=password").status()).isIn(200, 400);
     }
@@ -236,6 +246,13 @@ class CatalogApiTest extends ApiTest {
             assertThat(card.has("posterUrl")).isTrue();
         }
         assertThat(anonymous.get("/movies/random").expect(200).json().path("id").asString()).isIn(first, second);
+    }
+
+    @Test
+    void randomReturnsTheOnlyMovieEvenWhenItIsExcluded() {
+        String only = createMovie("Tek").path("id").asString();
+        assertThat(anonymous.get("/movies/random?exclude=" + only).expect(200).json().path("id").asString())
+                .isEqualTo(only);
     }
 
     @Test

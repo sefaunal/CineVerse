@@ -47,6 +47,8 @@ final class Problems {
             case 409 -> "Çakışma";
             case 413 -> "Dosya çok büyük";
             case 415 -> "Desteklenmeyen tür";
+            case 429 -> "Çok fazla deneme";
+            case 503 -> "Hizmet yoğun";
             default -> status.is5xxServerError() ? "Sunucu hatası" : "İstek işlenemedi";
         });
         if (!errors.isEmpty()) {

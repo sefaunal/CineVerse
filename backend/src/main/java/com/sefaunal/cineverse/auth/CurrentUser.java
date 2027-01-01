@@ -11,15 +11,17 @@ import java.util.Collection;
 import java.util.List;
 
 /** Oturumdaki kullanıcı. Oturuma parola özeti olmadan ({@link #withoutPassword()}) konur. */
-public record CurrentUser(String id, String username, String password, Role role, UserStatus status)
+public record CurrentUser(String id, String username, String password, Role role, UserStatus status,
+                          int credentialsVersion)
         implements UserDetails {
 
     static CurrentUser of(User user) {
-        return new CurrentUser(user.id(), user.username(), user.passwordHash(), user.role(), user.status());
+        return new CurrentUser(user.id(), user.username(), user.passwordHash(), user.role(), user.status(),
+                user.credentialsVersion());
     }
 
     CurrentUser withoutPassword() {
-        return new CurrentUser(id, username, null, role, status);
+        return new CurrentUser(id, username, null, role, status, credentialsVersion);
     }
 
     public boolean isAdmin() {

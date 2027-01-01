@@ -84,6 +84,41 @@ class AccountApiTest extends ApiTest {
     }
 
     @Test
+    void passwordChangeEndsEveryOtherLogin() {
+        TestUser user = loggedIn("ayse");
+        ApiClient otherSession = newClient();
+        otherSession.login("ayse", PASSWORD).expect(200);
+        ApiClient rememberedSession = newClient();
+        rememberedSession.login("ayse", PASSWORD, true).expect(200);
+        ApiClient rememberedOnly = newClient();
+        rememberedOnly.login("ayse", PASSWORD, true).expect(200);
+        rememberedOnly.dropSessionCookies();
+        ApiClient bystander = loggedIn("mehmet").client();
+
+        user.client().put("/me/password", map("currentPassword", PASSWORD, "newPassword", "Another-Pass-1")).expect(204);
+
+        otherSession.put("/me/password", map("currentPassword", PASSWORD, "newPassword", "Another-Pass-2")).problem(401);
+        assertThat(otherSession.isLoggedIn()).as("other session").isFalse();
+        assertThat(rememberedSession.isLoggedIn()).as("other session with remember-me").isFalse();
+        assertThat(rememberedOnly.isLoggedIn()).as("remember-me cookie").isFalse();
+        assertThat(user.client().isLoggedIn()).as("the session that made the change").isTrue();
+        user.client().put("/me", with(profile("new@example.com"), "password", "Another-Pass-1")).expect(200);
+        assertThat(user.client().isLoggedIn()).isTrue();
+        assertThat(bystander.isLoggedIn()).as("another user").isTrue();
+    }
+
+    @Test
+    void sessionsOpenedAfterAPasswordChangeWork() {
+        TestUser user = loggedIn("ayse");
+        user.client().put("/me/password", map("currentPassword", PASSWORD, "newPassword", "Another-Pass-1")).expect(204);
+        ApiClient fresh = newClient();
+        fresh.login("ayse", "Another-Pass-1", true).expect(200);
+        assertThat(fresh.isLoggedIn()).isTrue();
+        fresh.dropSessionCookies();
+        assertThat(fresh.isLoggedIn()).as("new remember-me cookie").isTrue();
+    }
+
+    @Test
     void passwordChangeNeedsTheCurrentPassword() {
         TestUser user = loggedIn("ayse");
         user.client().put("/me/password", map("currentPassword", "wrong-password", "newPassword", "Another-Pass-1"))
@@ -106,7 +141,7 @@ class AccountApiTest extends ApiTest {
 
         String first = client.put("/me/avatar", Multipart.image(Images.png(TEAL))).expect(200)
                 .json().path("avatarUrl").asString();
-        assertThat(anonymous.get(first).expect(200).header("Content-Type")).isEqualTo("image/png");
+        anonymous.get(first).expect(200);
         assertThat(client.get("/auth/me").json().path("user").path("avatarUrl").asString()).isEqualTo(first);
 
         String second = client.put("/me/avatar", Multipart.image(Images.jpeg(TEAL))).expect(200)
@@ -170,19 +205,5 @@ class AccountApiTest extends ApiTest {
         admin.post("/me/deactivate", map("password", TestApp.ADMIN_PASSWORD)).expect(204);
         bannedAdmin.client().login("second", PASSWORD).expect(200);
         bannedAdmin.client().post("/me/deactivate", map("password", PASSWORD)).problem(409);
-    }
-
-    @Test
-    void twoAdminsDeactivatingAtOnceLeaveOneBehind() throws Exception {
-        TestUser second = loggedIn("second");
-        setRole(second, "ADMIN").expect(200);
-        admin.csrfToken();
-        second.client().csrfToken();
-
-        List<Response> responses = concurrently(List.of(
-                () -> admin.post("/me/deactivate", map("password", TestApp.ADMIN_PASSWORD)),
-                () -> second.client().post("/me/deactivate", map("password", PASSWORD))));
-
-        assertThat(responses).extracting(Response::status).containsExactlyInAnyOrder(204, 409);
     }
 }

@@ -6,9 +6,11 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 
+/** @param credentialsVersion parola her değiştiğinde artar; eski değeri taşıyan oturumlar geçersizdir */
 @Document("users")
 public record User(@Id String id, String firstName, String lastName, String username, String usernameKey,
-                   String email, String emailKey, String searchKey, String passwordHash, Role role, UserStatus status,
+                   String email, String emailKey, String searchKey, String passwordHash,
+                   int credentialsVersion, Role role, UserStatus status,
                    String avatarImage, Instant createdAt) {
 
     /** Yönetim ekranındaki arama; alanlar arasındaki satır sonu, aramanın iki alana birden yayılmasını önler. */

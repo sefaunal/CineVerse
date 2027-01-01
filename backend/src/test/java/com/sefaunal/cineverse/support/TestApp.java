@@ -39,7 +39,7 @@ public final class TestApp implements AutoCloseable {
         static {
             // Stopped by Testcontainers' reaper when the JVM exits.
             @SuppressWarnings("resource")
-            GenericContainer<?> container = new GenericContainer<>("mongo:8").withExposedPorts(27017);
+            GenericContainer<?> container = new GenericContainer<>("mongo:8.0").withExposedPorts(27017);
             container.start();
             ADDRESS = "mongodb://" + container.getHost() + ":" + container.getMappedPort(27017);
             CLIENT = MongoClients.create(ADDRESS);
