@@ -1,6 +1,6 @@
-/** Yalnızca yönlendirme kolaylığı; yetkiyi backend denetler. */
+/** For navigation only; the backend enforces access. */
 export default defineNuxtRouteMiddleware((to) => {
   if (!useMe().value) {
-    return navigateTo({ path: '/giris', query: { donus: to.fullPath } })
+    return navigateTo({ path: '/login', query: { next: to.fullPath } })
   }
 })

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { initialOf } from '~/utils/format'
-
 defineProps<{ name: string, url: string | null }>()
+const { initialOf } = useFormat()
 </script>
 
 <template>

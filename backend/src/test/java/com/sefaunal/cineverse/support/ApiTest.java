@@ -39,7 +39,7 @@ public abstract class ApiTest {
     }
 
     @BeforeEach
-    void resetState() throws IOException {
+    protected void resetState() throws IOException {
         app = TestApp.shared();
         MongoDatabase db = database();
         if (INITIAL.isEmpty()) {
@@ -110,7 +110,7 @@ public abstract class ApiTest {
     }
 
     protected static Map<String, Object> registration(String username) {
-        return map("firstName", "Ayşe", "lastName", "Yılmaz", "username", username,
+        return map("firstName", "Alice", "lastName", "Smith", "username", username,
                 "email", username + "@example.com", "password", PASSWORD);
     }
 
@@ -148,7 +148,7 @@ public abstract class ApiTest {
     }
 
     protected static Map<String, Object> movieData(String title, String genreId, String languageId) {
-        return map("title", title, "description", "Açıklama", "releaseDate", "2020-05-17", "rating", 7.5,
+        return map("title", title, "description", "Description", "releaseDate", "2020-05-17", "rating", 7.5,
                 "trailerUrl", null, "genreIds", List.of(genreId), "languageIds", List.of(languageId),
                 "actorIds", List.of());
     }
@@ -159,7 +159,7 @@ public abstract class ApiTest {
 
     /** Creates a movie with its own genre and language. */
     protected JsonNode createMovie(String title) {
-        return createMovie(movieData(title, genre("Tür " + title), language("Dil " + title)));
+        return createMovie(movieData(title, genre("Genre " + title), language("Language " + title)));
     }
 
     /** Creation times are stored in milliseconds: makes sure the next record is strictly newer. */

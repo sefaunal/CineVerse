@@ -14,16 +14,16 @@ import java.io.IOException;
 
 final class ImageDecoder {
 
-    static final String UNREADABLE = "Görsel okunamadı. JPEG ya da PNG dosyası yükleyin.";
+    static final String UNREADABLE = "error.image.unreadable";
     private static final long MAX_PIXELS = 40_000_000;
 
     private ImageDecoder() {
     }
 
     /**
-     * Görseli, hedef ölçünün en az iki katı kalacak kadar satır ve sütun atlayarak çözer. Java belleği
-     * böylece küçük kalır; ama aşamalı (progressive) JPEG'de yerel kütüphane bütün görselin katsayılarını Java
-     * yığınının dışında tutar. Bu yüzden çağıran, aynı anda çözülen görsel sayısını sınırlamalıdır.
+     * Decodes the image, skipping rows and columns while keeping at least twice the target size. That keeps the Java
+     * heap small, but for a progressive JPEG the native library still holds the coefficients of the whole image
+     * outside the heap. Callers must therefore limit how many images are decoded at once.
      */
     static BufferedImage decode(CleanImage image, Bounds target) {
         ImageReader reader = ImageIO.getImageReadersByFormatName(image.format().name()).next();
@@ -32,17 +32,17 @@ final class ImageDecoder {
             int width = reader.getWidth(0);
             int height = reader.getHeight(0);
             if ((long) width * height > MAX_PIXELS) {
-                throw ApiException.tooLarge("Görsel en çok 40 megapiksel olabilir.");
+                throw ApiException.tooLarge("error.image.tooManyPixels");
             }
             ImageReadParam param = reader.getDefaultReadParam();
             int step = Math.max(1, (int) (target.ratio(width, height, image.orientation()) / 2));
-            // Kısa kenar adımdan küçükse de en az bir piksel okunur.
+            // Reads at least one pixel even when the short side is smaller than the step.
             param.setSourceSubsampling(Math.min(step, width), Math.min(step, height), 0, 0);
             return reader.read(0, param);
         } catch (ApiException e) {
             throw e;
         } catch (IOException | RuntimeException e) {
-            // Bozuk dosyalarda ImageIO, IOException dışında denetimsiz istisnalar da fırlatabiliyor.
+            // On broken files ImageIO also throws unchecked exceptions, not only IOException.
             throw ApiException.unsupportedImage(UNREADABLE);
         } finally {
             reader.dispose();

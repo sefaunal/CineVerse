@@ -29,7 +29,7 @@ describe('parseTrailer', () => {
     expect(parseTrailer(address)).toEqual({ url: new URL(address).href, embedUrl: null })
   })
 
-  it.each([null, undefined, '', 'fragman', 'javascript:alert(1)', 'data:text/html,x', 'ftp://example.com/x'])('ignores %j', (address) => {
+  it.each([null, undefined, '', 'trailer', 'javascript:alert(1)', 'data:text/html,x', 'ftp://example.com/x'])('ignores %j', (address) => {
     expect(parseTrailer(address)).toBeNull()
   })
 })

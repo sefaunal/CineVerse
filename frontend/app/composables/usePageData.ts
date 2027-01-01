@@ -1,16 +1,40 @@
-import { ApiError, messageOf } from '~/utils/apiError'
+import { ApiError } from '~/utils/apiError'
 
 /**
- * Sayfanın vazgeçilmez verisi. İlk yükleme başarısızsa hata sayfası gösterilir; sonraki yenileme başarısızsa eldeki
- * veri kalır ve neden `failure` içinde durur.
+ * Data a page cannot do without. If the first load fails, the error page is shown; if a later refresh fails, the data
+ * at hand stays and `failure` holds the reason.
  */
 export async function usePageData<T>(key: string, load: () => Promise<T>) {
+  const { locale } = useI18n()
+  const messageOf = useErrorMessage()
+  const failure = ref('')
+  let current: Ref<T> | undefined
+  let latest = 0
+  async function refresh() {
+    const ticket = ++latest
+    try {
+      const fresh = await load()
+      if (ticket === latest && current) {
+        current.value = fresh
+        failure.value = ''
+      }
+    }
+    catch (cause) {
+      if (ticket === latest) {
+        failure.value = messageOf(cause)
+      }
+    }
+  }
+  // Trying again either fixes the failure or explains it in the new language.
+  watch(locale, () => failure.value && refresh())
+
+  // Awaited last: watchers created after an await are not bound to the component and would outlive it.
   const { data, error } = await useAsyncData(key, async () => {
     try {
       return await load()
     }
     catch (cause) {
-      // Nuxt, kendi hata türünde olmayan istisnaları sunucuda 500'e çevirip gizler; 404 ise 404 kalmalı.
+      // On the server Nuxt hides errors that are not its own type behind a 500; a 404 has to stay a 404.
       throw cause instanceof ApiError ? createError({ statusCode: cause.statusCode, message: cause.message }) : cause
     }
   }, { deep: true })
@@ -22,23 +46,6 @@ export async function usePageData<T>(key: string, load: () => Promise<T>) {
     })
   }
 
-  const current = data as Ref<T>
-  const failure = ref('')
-  let latest = 0
-  async function refresh() {
-    const ticket = ++latest
-    try {
-      const fresh = await load()
-      if (ticket === latest) {
-        current.value = fresh
-        failure.value = ''
-      }
-    }
-    catch (cause) {
-      if (ticket === latest) {
-        failure.value = messageOf(cause)
-      }
-    }
-  }
+  current = data as Ref<T>
   return { data: current, refresh, failure }
 }

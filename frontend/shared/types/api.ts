@@ -1,4 +1,4 @@
-/** docs/api.md içindeki yanıt ve istek biçimleri. */
+/** Request and response shapes from docs/api.md. */
 
 export interface Page<T> {
   items: T[]
@@ -8,11 +8,16 @@ export interface Page<T> {
   totalPages: number
 }
 
-export interface Theme {
+export interface Palette {
   bg: string
   ink: string
   accent: string
   accentInk: string
+}
+
+export interface Theme {
+  light: Palette
+  dark: Palette
 }
 
 export interface Term {
@@ -37,7 +42,7 @@ export interface MovieCard {
   releaseDate: string
   rating: number
   posterUrl: string
-  /** En çok 480 piksel geniş; liste ve raflar için */
+  /** At most 480 pixels wide, for lists and rails */
   posterThumbUrl: string
   theme: Theme
   genres: Term[]

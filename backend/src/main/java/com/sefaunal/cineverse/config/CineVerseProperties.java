@@ -10,7 +10,7 @@ public record CineVerseProperties(Path dataDir, String rememberMeKey, boolean co
     public record Admin(String username, String email, String password) {
     }
 
-    /** Anahtar ve parola yanlışlıkla loga düşmesin. */
+    /** Keeps the key and the password out of the logs. */
     @Override
     public String toString() {
         return "CineVerseProperties[dataDir=" + dataDir + "]";

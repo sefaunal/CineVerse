@@ -2,11 +2,11 @@ package com.sefaunal.cineverse.taxonomy;
 
 public enum Taxonomy {
 
-    GENRE("genres", "genreIds", "Tür bulunamadı.", "Bu tür en az bir filmde kullanılıyor, silinemez."),
-    LANGUAGE("languages", "languageIds", "Dil bulunamadı.", "Bu dil en az bir filmde kullanılıyor, silinemez.");
+    GENRE("genres", "genreIds", "error.genre.notFound", "error.genre.inUse"),
+    LANGUAGE("languages", "languageIds", "error.language.notFound", "error.language.inUse");
 
     final String collection;
-    /** Filmlerde bu terimlerin kimliklerini tutan alan. */
+    /** The movie field that holds the ids of these terms. */
     final String movieField;
     final String notFound;
     final String inUse;

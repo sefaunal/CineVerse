@@ -26,7 +26,7 @@ class CommentApiTest extends ApiTest {
     void movieAndAuthor() {
         movieId = createMovie("Film").path("id").asString();
         comments = "/movies/" + movieId + "/comments";
-        author = loggedIn("ayse");
+        author = loggedIn("alice");
     }
 
     private String comment(TestUser user, String text) {
@@ -35,16 +35,16 @@ class CommentApiTest extends ApiTest {
 
     @Test
     void createdCommentIsReturnedAndListed() {
-        JsonNode created = author.client().post(comments, map("text", "Çok iyi")).expect(201).json();
+        JsonNode created = author.client().post(comments, map("text", "Very good")).expect(201).json();
 
         assertThat(created.propertyNames()).containsExactlyInAnyOrder("id", "text", "createdAt", "author");
-        assertThat(created.path("text").asString()).isEqualTo("Çok iyi");
+        assertThat(created.path("text").asString()).isEqualTo("Very good");
         assertThat(Instant.parse(created.path("createdAt").asString()))
                 .isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(5));
         JsonNode by = created.path("author");
         assertThat(by.propertyNames()).containsExactlyInAnyOrder("id", "username", "avatarUrl");
         assertThat(by.path("id").asString()).isEqualTo(author.id());
-        assertThat(by.path("username").asString()).isEqualTo("ayse");
+        assertThat(by.path("username").asString()).isEqualTo("alice");
         assertThat(by.path("avatarUrl").isNull()).isTrue();
 
         List<JsonNode> listed = anonymous.get(comments).items();
@@ -54,8 +54,8 @@ class CommentApiTest extends ApiTest {
 
     @Test
     void textIsTrimmedBeforeItIsMeasured() {
-        assertThat(author.client().post(comments, map("text", " \n  merhaba dünya \t ")).expect(201)
-                .json().path("text").asString()).isEqualTo("merhaba dünya");
+        assertThat(author.client().post(comments, map("text", " \n  hello world \t ")).expect(201)
+                .json().path("text").asString()).isEqualTo("hello world");
         String longest = "x".repeat(1200);
         assertThat(author.client().post(comments, map("text", "  " + longest + "  ")).expect(201)
                 .json().path("text").asString()).isEqualTo(longest);
@@ -78,8 +78,8 @@ class CommentApiTest extends ApiTest {
     @Test
     void clientsCannotForgeTheAuthorOrTheMovie() {
         TestUser other = register("other");
-        String otherMovie = createMovie("Diğer").path("id").asString();
-        Response response = author.client().post(comments, map("text", "sahte", "movieId", otherMovie,
+        String otherMovie = createMovie("Other").path("id").asString();
+        Response response = author.client().post(comments, map("text", "forged", "movieId", otherMovie,
                 "movieID", otherMovie, "userId", other.id(), "authorId", other.id(), "author", map("id", other.id()),
                 "createdAt", "2001-01-01T00:00:00Z"));
         assertThat(response.status()).isIn(201, 400);
@@ -92,19 +92,19 @@ class CommentApiTest extends ApiTest {
 
     @Test
     void storedCommentHoldsNoAuthorData() {
-        comment(author, "benzersiz-yorum-metni");
+        comment(author, "distinctive-comment-text");
 
-        List<Document> stored = storedDocumentsContaining("benzersiz-yorum-metni");
+        List<Document> stored = storedDocumentsContaining("distinctive-comment-text");
 
         assertThat(stored).hasSize(1);
         assertThat(stored.getFirst().toJson()).contains(author.id()).contains(movieId)
-                .doesNotContain("ayse", "Ayşe", "Yılmaz", "example.com", "$2a$", "$2b$", "$2y$", "password");
+                .doesNotContain("alice", "Alice", "Smith", "example.com", "$2a$", "$2b$", "$2y$", "password");
         assertThat(stored.getFirst().values()).noneMatch(Document.class::isInstance);
     }
 
     @Test
     void authorChangesShowUpOnOldComments() {
-        comment(author, "eski");
+        comment(author, "old");
         String avatar = author.client().put("/me/avatar", Multipart.image(Images.png(TEAL))).expect(200)
                 .json().path("avatarUrl").asString();
         assertThat(anonymous.get(comments).items().getFirst().path("author").path("avatarUrl").asString())
@@ -113,11 +113,11 @@ class CommentApiTest extends ApiTest {
 
     @Test
     void commentsOfAClosedAccountKeepTheirAuthor() {
-        comment(author, "veda");
+        comment(author, "farewell");
         author.client().post("/me/deactivate", map("password", PASSWORD)).expect(204);
         JsonNode listed = anonymous.get(comments).items().getFirst();
-        assertThat(listed.path("text").asString()).isEqualTo("veda");
-        assertThat(listed.path("author").path("username").asString()).isEqualTo("ayse");
+        assertThat(listed.path("text").asString()).isEqualTo("farewell");
+        assertThat(listed.path("author").path("username").asString()).isEqualTo("alice");
     }
 
     @Test
@@ -135,8 +135,8 @@ class CommentApiTest extends ApiTest {
 
     @Test
     void commentsBelongToOneMovie() {
-        comment(author, "burada");
-        String other = createMovie("Diğer").path("id").asString();
+        comment(author, "here");
+        String other = createMovie("Other").path("id").asString();
         assertThat(anonymous.get("/movies/" + other + "/comments").items()).isEmpty();
     }
 
@@ -147,7 +147,7 @@ class CommentApiTest extends ApiTest {
 
     @Test
     void authorCanDeleteOwnComment() {
-        String id = comment(author, "sil");
+        String id = comment(author, "remove");
         author.client().delete("/comments/" + id).expect(204);
         assertThat(anonymous.get(comments).items()).isEmpty();
         author.client().delete("/comments/" + id).problem(404);
@@ -155,7 +155,7 @@ class CommentApiTest extends ApiTest {
 
     @Test
     void anotherUserCannotDeleteTheComment() {
-        String id = comment(author, "kalsın");
+        String id = comment(author, "keep");
         loggedIn("other").client().delete("/comments/" + id).problem(403);
         anonymous.delete("/comments/" + id).problem(401);
         assertThat(Response.strings(anonymous.get(comments).items(), "id")).containsExactly(id);
@@ -163,7 +163,7 @@ class CommentApiTest extends ApiTest {
 
     @Test
     void adminCanDeleteAnyComment() {
-        String id = comment(author, "uygunsuz");
+        String id = comment(author, "offensive");
         admin.delete("/comments/" + id).expect(204);
         assertThat(anonymous.get(comments).items()).isEmpty();
     }

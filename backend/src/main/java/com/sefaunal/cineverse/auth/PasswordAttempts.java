@@ -7,8 +7,7 @@ import org.springframework.stereotype.Component;
 import java.util.function.BooleanSupplier;
 
 /**
- * Parola tahminini yavaşlatır. Anahtarda IP de bulunur ki yalnızca kullanıcı adını bilen biri başkasının girişini
- * kilitleyemesin.
+ * Slows down password guessing. The key includes the IP, so knowing a user name is not enough to lock its owner out.
  */
 @Component
 public class PasswordAttempts {
@@ -17,7 +16,7 @@ public class PasswordAttempts {
     private static final int MAX_USERNAME = 75;
 
     private final WindowCounter failures = new WindowCounter(MAX_FAILURES,
-            wait -> ApiException.tooMany("Çok fazla hatalı parola denemesi.", wait));
+            wait -> ApiException.tooMany("error.password.limit", wait));
 
     boolean verifyLogin(String username, String ip, BooleanSupplier check) {
         String key = Keys.ofAccount(username);
@@ -28,7 +27,7 @@ public class PasswordAttempts {
         return verify("user:" + userId, check);
     }
 
-    /** Deneme parola karşılaştırılmadan önce sayılır; yoksa eşzamanlı istekler sınırı birlikte aşardı. */
+    /** Counts the attempt before comparing the password; parallel requests would otherwise pass the limit together. */
     private boolean verify(String key, BooleanSupplier check) {
         failures.add(key);
         boolean finished = false;

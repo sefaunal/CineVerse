@@ -19,25 +19,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AccountApiTest extends ApiTest {
 
     private static Map<String, Object> profile(String email) {
-        return map("firstName", "Yeni", "lastName", "İsim", "email", email, "password", PASSWORD);
+        return map("firstName", "New", "lastName", "Name", "email", email, "password", PASSWORD);
     }
 
     @Test
     void profileUpdateIsVisibleImmediately() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
 
         JsonNode updated = user.client().put("/me", profile("new@example.com")).expect(200).json();
 
         assertThat(updated.path("id").asString()).isEqualTo(user.id());
-        assertThat(updated.path("firstName").asString()).isEqualTo("Yeni");
-        assertThat(updated.path("lastName").asString()).isEqualTo("İsim");
+        assertThat(updated.path("firstName").asString()).isEqualTo("New");
+        assertThat(updated.path("lastName").asString()).isEqualTo("Name");
         assertThat(updated.path("email").asString()).isEqualTo("new@example.com");
         assertThat(user.client().get("/auth/me").json().path("user")).isEqualTo(updated);
     }
 
     @Test
     void profileUpdateNeedsTheCorrectPassword() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         user.client().put("/me", with(profile("new@example.com"), "password", "wrong-password"))
                 .fieldErrors(400, "password");
         assertThat(user.client().get("/auth/me").json().path("user").path("email").asString()).isEqualTo(user.email());
@@ -46,7 +46,7 @@ class AccountApiTest extends ApiTest {
     @Test
     void profileUpdateCannotChangePrivilegedFields() {
         TestUser other = register("other");
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
 
         Response response = user.client().put("/me", with(profile("new@example.com"), "id", other.id(),
                 "username", "hacker", "role", "ADMIN", "status", "BANNED"));
@@ -54,7 +54,7 @@ class AccountApiTest extends ApiTest {
         assertThat(response.status()).isIn(200, 400);
         JsonNode me = user.client().get("/auth/me").expect(200).json().path("user");
         assertThat(me.path("id").asString()).isEqualTo(user.id());
-        assertThat(me.path("username").asString()).isEqualTo("ayse");
+        assertThat(me.path("username").asString()).isEqualTo("alice");
         assertThat(me.path("role").asString()).isEqualTo("USER");
         other.client().login("other", PASSWORD).expect(200);
     }
@@ -62,38 +62,38 @@ class AccountApiTest extends ApiTest {
     @Test
     void emailOfAnotherUserIsAConflict() {
         register("other");
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         user.client().put("/me", profile("OTHER@example.com")).fieldErrors(409, "email");
-        user.client().put("/me", profile("AYSE@example.com")).expect(200);
+        user.client().put("/me", profile("ALICE@example.com")).expect(200);
     }
 
     @ParameterizedTest
     @CsvSource(value = {"firstName;''", "lastName;''", "email;broken"}, delimiter = ';')
     void profileUpdateIsValidated(String field, String value) {
-        loggedIn("ayse").client().put("/me", with(profile("new@example.com"), field, value)).fieldErrors(400, field);
+        loggedIn("alice").client().put("/me", with(profile("new@example.com"), field, value)).fieldErrors(400, field);
     }
 
     @Test
     void passwordChangeReplacesTheOldPassword() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
 
         user.client().put("/me/password", map("currentPassword", PASSWORD, "newPassword", "Another-Pass-1")).expect(204);
 
-        newClient().login("ayse", PASSWORD).problem(401);
-        newClient().login("ayse", "Another-Pass-1").expect(200);
+        newClient().login("alice", PASSWORD).problem(401);
+        newClient().login("alice", "Another-Pass-1").expect(200);
     }
 
     @Test
     void passwordChangeEndsEveryOtherLogin() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         ApiClient otherSession = newClient();
-        otherSession.login("ayse", PASSWORD).expect(200);
+        otherSession.login("alice", PASSWORD).expect(200);
         ApiClient rememberedSession = newClient();
-        rememberedSession.login("ayse", PASSWORD, true).expect(200);
+        rememberedSession.login("alice", PASSWORD, true).expect(200);
         ApiClient rememberedOnly = newClient();
-        rememberedOnly.login("ayse", PASSWORD, true).expect(200);
+        rememberedOnly.login("alice", PASSWORD, true).expect(200);
         rememberedOnly.dropSessionCookies();
-        ApiClient bystander = loggedIn("mehmet").client();
+        ApiClient bystander = loggedIn("martin").client();
 
         user.client().put("/me/password", map("currentPassword", PASSWORD, "newPassword", "Another-Pass-1")).expect(204);
 
@@ -109,10 +109,10 @@ class AccountApiTest extends ApiTest {
 
     @Test
     void sessionsOpenedAfterAPasswordChangeWork() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         user.client().put("/me/password", map("currentPassword", PASSWORD, "newPassword", "Another-Pass-1")).expect(204);
         ApiClient fresh = newClient();
-        fresh.login("ayse", "Another-Pass-1", true).expect(200);
+        fresh.login("alice", "Another-Pass-1", true).expect(200);
         assertThat(fresh.isLoggedIn()).isTrue();
         fresh.dropSessionCookies();
         assertThat(fresh.isLoggedIn()).as("new remember-me cookie").isTrue();
@@ -120,16 +120,16 @@ class AccountApiTest extends ApiTest {
 
     @Test
     void passwordChangeNeedsTheCurrentPassword() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         user.client().put("/me/password", map("currentPassword", "wrong-password", "newPassword", "Another-Pass-1"))
                 .fieldErrors(400, "currentPassword");
-        newClient().login("ayse", PASSWORD).expect(200);
+        newClient().login("alice", PASSWORD).expect(200);
     }
 
     @Test
     void newPasswordFollowsThePasswordRule() {
-        ApiClient client = loggedIn("ayse").client();
-        for (String invalid : List.of("1234567", "x".repeat(73), "ş".repeat(37))) {
+        ApiClient client = loggedIn("alice").client();
+        for (String invalid : List.of("1234567", "x".repeat(73), "é".repeat(37))) {
             client.put("/me/password", map("currentPassword", PASSWORD, "newPassword", invalid))
                     .fieldErrors(400, "newPassword");
         }
@@ -137,7 +137,7 @@ class AccountApiTest extends ApiTest {
 
     @Test
     void avatarIsServedAndTheOldFileIsDeleted() {
-        ApiClient client = loggedIn("ayse").client();
+        ApiClient client = loggedIn("alice").client();
 
         String first = client.put("/me/avatar", Multipart.image(Images.png(TEAL))).expect(200)
                 .json().path("avatarUrl").asString();
@@ -153,7 +153,7 @@ class AccountApiTest extends ApiTest {
 
     @Test
     void brokenAvatarKeepsTheCurrentOne() {
-        ApiClient client = loggedIn("ayse").client();
+        ApiClient client = loggedIn("alice").client();
         String url = client.put("/me/avatar", Multipart.image(Images.png(TEAL))).expect(200)
                 .json().path("avatarUrl").asString();
 
@@ -165,28 +165,28 @@ class AccountApiTest extends ApiTest {
 
     @Test
     void avatarImageIsRequired() {
-        loggedIn("ayse").client().put("/me/avatar",
+        loggedIn("alice").client().put("/me/avatar",
                 new Multipart().part("other", null, "text/plain", "x".getBytes())).problem(400);
     }
 
     @Test
     void deactivationClosesTheSessionAndTheAccount() {
-        TestUser user = register("ayse");
-        user.client().login("ayse", PASSWORD, true).expect(200);
+        TestUser user = register("alice");
+        user.client().login("alice", PASSWORD, true).expect(200);
         ApiClient secondDevice = newClient();
-        secondDevice.login("ayse", PASSWORD).expect(200);
+        secondDevice.login("alice", PASSWORD).expect(200);
 
         user.client().post("/me/deactivate", map("password", PASSWORD)).expect(204);
 
         assertThat(user.client().isLoggedIn()).isFalse();
         secondDevice.put("/me", profile("new@example.com")).problem(401);
-        newClient().login("ayse", PASSWORD).problem(401);
-        assertThat(Response.strings(admin.get("/admin/users?q=ayse").items(), "status")).containsExactly("DEACTIVATED");
+        newClient().login("alice", PASSWORD).problem(401);
+        assertThat(Response.strings(admin.get("/admin/users?q=alice").items(), "status")).containsExactly("DEACTIVATED");
     }
 
     @Test
     void deactivationNeedsThePassword() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         user.client().post("/me/deactivate", map("password", "wrong-password")).problem(400);
         assertThat(user.client().isLoggedIn()).isTrue();
     }

@@ -11,13 +11,13 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.nio.charset.StandardCharsets;
 
-/** 8-72 bayt. bcrypt 72 bayttan sonrasını yok saydığı için karakter değil bayt sayılır. */
+/** 8-72 bytes. Bytes rather than characters, because bcrypt ignores everything after the 72nd byte. */
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = PasswordLength.Validator.class)
 @interface PasswordLength {
 
-    String message() default "Parola 8 ile 72 bayt arasında olmalı (Türkçe harfler 2 bayt sayılır).";
+    String message() default "{validation.password.length}";
 
     Class<?>[] groups() default {};
 

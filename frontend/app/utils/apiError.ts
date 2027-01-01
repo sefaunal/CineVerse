@@ -1,8 +1,7 @@
-import type { Problem } from '#shared/types/api'
-
+/** An answer the backend sent on purpose; its message is already in the language of the page. */
 export class ApiError extends Error {
   readonly statusCode: number
-  /** Form alanı -> mesaj */
+  /** Messages by form field */
   readonly errors: Record<string, string>
 
   constructor(statusCode: number, message: string, errors: Record<string, string> = {}) {
@@ -11,12 +10,4 @@ export class ApiError extends Error {
     this.statusCode = statusCode
     this.errors = errors
   }
-
-  static of(status: number, body: unknown): ApiError {
-    const problem = (typeof body === 'object' && body !== null ? body : {}) as Partial<Problem>
-    return new ApiError(status, problem.detail ?? 'Beklenmeyen bir hata oluştu.', problem.errors)
-  }
 }
-
-export const messageOf = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Beklenmeyen bir hata oluştu. Tekrar deneyin.'

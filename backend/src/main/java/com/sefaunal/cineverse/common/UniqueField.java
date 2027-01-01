@@ -3,24 +3,24 @@ package com.sefaunal.cineverse.common;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** {@link Keys} anahtarları üzerindeki benzersiz indeksler ve ihlal edildiklerinde gösterilecek mesajlar. */
+/** Unique indexes on the {@link Keys} fields and the messages shown when they are violated. */
 public enum UniqueField {
 
-    MOVIE_TITLE("movies", "title", "Bu adda bir film zaten var."),
-    ACTOR_NAME("actors", "name", "Bu adda bir oyuncu zaten var."),
-    GENRE_NAME("genres", "name", "Bu adda bir tür zaten var."),
-    LANGUAGE_NAME("languages", "name", "Bu adda bir dil zaten var."),
-    USER_USERNAME("users", "username", "Bu kullanıcı adı alınmış."),
-    USER_EMAIL("users", "email", "Bu e-posta adresi kullanılıyor.");
+    MOVIE_TITLE("movies", "title", "error.movie.duplicate"),
+    ACTOR_NAME("actors", "name", "error.actor.duplicate"),
+    GENRE_NAME("genres", "name", "error.genre.duplicate"),
+    LANGUAGE_NAME("languages", "name", "error.language.duplicate"),
+    USER_USERNAME("users", "username", "error.username.taken"),
+    USER_EMAIL("users", "email", "error.email.taken");
 
     private final String collection;
     private final String field;
-    private final String message;
+    private final Message message;
 
     UniqueField(String collection, String field, String message) {
         this.collection = collection;
         this.field = field;
-        this.message = message;
+        this.message = new Message(message);
     }
 
     public String collection() {
@@ -35,7 +35,7 @@ public enum UniqueField {
         return field + "Key";
     }
 
-    public String message() {
+    public Message message() {
         return message;
     }
 
@@ -43,7 +43,7 @@ public enum UniqueField {
         return "uq_" + collection + "_" + field;
     }
 
-    /** MongoDB ihlal edilen indeksi yalnızca hata metninde bildirir. */
+    /** MongoDB names the violated index only in the error text. */
     public static Optional<UniqueField> violatedBy(String errorMessage) {
         return Arrays.stream(values())
                 .filter(unique -> errorMessage != null && errorMessage.contains(unique.indexName()))

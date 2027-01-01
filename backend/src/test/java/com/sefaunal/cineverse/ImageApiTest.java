@@ -103,7 +103,7 @@ class ImageApiTest extends ApiTest {
 
     @Test
     void invalidPosterIsRejectedToo() {
-        admin.post("/admin/movies", Multipart.data(movieData("Film", genre("Dram"), language("Türkçe")))
+        admin.post("/admin/movies", Multipart.data(movieData("Film", genre("Drama"), language("English")))
                 .withImage("text".getBytes())).problem(415);
         assertThat(anonymous.get("/movies").items()).isEmpty();
         assertThat(app.imageFiles()).isEmpty();

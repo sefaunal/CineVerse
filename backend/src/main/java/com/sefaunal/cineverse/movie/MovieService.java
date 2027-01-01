@@ -87,7 +87,7 @@ class MovieService {
     Movie random(String exclude) {
         Movie movie = exclude != null ? sample(Criteria.where("id").ne(exclude)) : null;
         if (movie == null) {
-            // Dışlanan film tek filmse yine o döner; 404 yalnızca katalog boşken.
+            // When the excluded movie is the only one, return it anyway; 404 is for an empty catalogue.
             movie = sample(new Criteria());
         }
         if (movie == null) {
@@ -166,20 +166,20 @@ class MovieService {
 
     private static void requireReleaseDate(MovieRequest request) {
         if (request.releaseDate().isBefore(EARLIEST_RELEASE) || request.releaseDate().isAfter(LATEST_RELEASE)) {
-            throw ApiException.invalid("releaseDate", "Geçerli bir yayın tarihi girin.");
+            throw ApiException.invalid("releaseDate", "error.releaseDate.invalid");
         }
     }
 
     private void requireReferences(MovieRequest request) {
         if (taxonomies.findAll(Taxonomy.GENRE, request.genreIds()).size() != request.genreIds().size()) {
-            throw ApiException.invalid("genreIds", "Seçilen türlerden biri bulunamadı.");
+            throw ApiException.invalid("genreIds", "error.genres.unknown");
         }
         if (taxonomies.findAll(Taxonomy.LANGUAGE, request.languageIds()).size() != request.languageIds().size()) {
-            throw ApiException.invalid("languageIds", "Seçilen dillerden biri bulunamadı.");
+            throw ApiException.invalid("languageIds", "error.languages.unknown");
         }
         List<Actor> cast = actors.findAll(request.actorIds());
         if (cast.size() != request.actorIds().size()) {
-            throw ApiException.invalid("actorIds", "Seçilen oyunculardan biri bulunamadı.");
+            throw ApiException.invalid("actorIds", "error.actors.unknown");
         }
     }
 
@@ -188,6 +188,6 @@ class MovieService {
     }
 
     private static ApiException movieNotFound() {
-        return ApiException.notFound("Film bulunamadı.");
+        return ApiException.notFound("error.movie.notFound");
     }
 }

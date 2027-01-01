@@ -27,7 +27,7 @@ class TaxonomyController {
         this.taxonomies = taxonomies;
     }
 
-    record NameRequest(@NotBlank(message = "Ad zorunlu.") @Size(max = 75, message = "Ad en çok 75 karakter olabilir.")
+    record NameRequest(@NotBlank(message = "{validation.name.required}") @Size(max = 75, message = "{validation.maxLength}")
                        String name) {
         NameRequest {
             name = Texts.strip(name);

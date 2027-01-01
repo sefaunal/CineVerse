@@ -9,9 +9,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Denetleyicilere ulaşmadan (süzgeçte ya da sunucuda) oluşan hatalar da aynı biçimde dönsün. */
+/** Gives errors raised before a controller is reached (in a filter or the server) the same form. */
 @RestController
 class ProblemErrorController implements ErrorController {
+
+    private final Problems problems;
+
+    ProblemErrorController(Problems problems) {
+        this.problems = problems;
+    }
 
     @RequestMapping("/error")
     ResponseEntity<ProblemDetail> error(HttpServletRequest request) {
@@ -20,6 +26,6 @@ class ProblemErrorController implements ErrorController {
         if (status == null) {
             status = HttpStatus.INTERNAL_SERVER_ERROR;
         }
-        return ResponseEntity.status(status).body(Problems.of(status));
+        return ResponseEntity.status(status).body(problems.of(status));
     }
 }

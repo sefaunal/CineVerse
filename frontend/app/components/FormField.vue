@@ -4,7 +4,7 @@ defineProps<{ label: string, error?: string, hint?: string, multiline?: boolean 
 const model = defineModel<string>({ required: true })
 const id = useId()
 
-// Sayfa etkileşime hazır olmadan yazılan (ya da tarayıcının doldurduğu) değeri Vue boş modelle ezmesin.
+// Keeps Vue from overwriting, with its empty model, what was typed or autofilled before the page became interactive.
 const typedEarly = import.meta.client && useNuxtApp().isHydrating
   ? (document.getElementById(id) as HTMLInputElement | null)?.value
   : undefined

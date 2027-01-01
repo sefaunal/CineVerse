@@ -1,5 +1,5 @@
 export interface Trailer {
-  /** Sayfaya gömülecek oynatıcı; yoksa adres yeni sekmede açılır. */
+  /** Player to embed in the page; without one the address opens in a new tab. */
   embedUrl: string | null
   url: string
 }

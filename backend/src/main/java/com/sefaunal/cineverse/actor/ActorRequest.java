@@ -6,9 +6,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 record ActorRequest(
-        @NotBlank(message = "Ad zorunlu.") @Size(max = 150, message = "Ad en çok 150 karakter olabilir.")
+        @NotBlank(message = "{validation.name.required}") @Size(max = 150, message = "{validation.maxLength}")
         String name,
-        @NotNull(message = "Cinsiyet zorunlu.")
+        @NotNull(message = "{validation.gender.required}")
         Gender gender) {
 
     ActorRequest {

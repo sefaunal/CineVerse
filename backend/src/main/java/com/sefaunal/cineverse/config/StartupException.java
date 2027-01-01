@@ -1,6 +1,6 @@
 package com.sefaunal.cineverse.config;
 
-/** Uygulamanın açılmasını engelleyen, kullanıcının düzeltebileceği durum. */
+/** Something that keeps the application from starting and that the operator can fix. */
 public class StartupException extends RuntimeException {
 
     private final String action;

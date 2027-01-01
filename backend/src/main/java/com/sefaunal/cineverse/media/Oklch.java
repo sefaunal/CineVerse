@@ -1,11 +1,11 @@
 package com.sefaunal.cineverse.media;
 
 /**
- * Algısal renk uzayı: aynı açıklık değeri farklı renklerde gözle de aynı parlaklıktadır.
+ * Perceptual colour space: the same lightness looks equally bright in every hue.
  *
- * @param l açıklık 0-1
- * @param c doygunluk, sRGB'de yaklaşık 0-0.33
- * @param h renk açısı, derece
+ * @param l lightness, 0-1
+ * @param c chroma, about 0-0.33 in sRGB
+ * @param h hue in degrees
  */
 record Oklch(double l, double c, double h) {
 
@@ -25,6 +25,10 @@ record Oklch(double l, double c, double h) {
         return new Oklch(l, Math.hypot(a, b), (Math.toDegrees(Math.atan2(b, a)) + 360) % 360);
     }
 
+    Oklch withLightness(double lightness) {
+        return new Oklch(lightness, c, h);
+    }
+
     double a() {
         return c * Math.cos(Math.toRadians(h));
     }
@@ -33,7 +37,7 @@ record Oklch(double l, double c, double h) {
         return c * Math.sin(Math.toRadians(h));
     }
 
-    /** Ekranda gösterilemeyen renklerde açıklık ve renk açısı korunur, doygunluk düşürülür. */
+    /** For colours a screen cannot show, keeps lightness and hue and lowers the chroma. */
     int toRgb() {
         for (double chroma = c; chroma > 0; chroma -= 0.004) {
             double[] linear = new Oklch(l, chroma, h).toLinearRgb();

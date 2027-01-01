@@ -27,12 +27,17 @@ import tools.jackson.core.JacksonException;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Bütün hataları RFC 9457 biçiminde ve Türkçe döner; istisna ayrıntıları yalnızca loga yazılır. */
+/** Answers every error as RFC 9457 in the language of the request; exception details only go to the log. */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
-    private static final String INVALID_VALUE = "Geçersiz değer.";
+
+    private final Problems problems;
+
+    ApiExceptionHandler(Problems problems) {
+        this.problems = problems;
+    }
 
     @ExceptionHandler
     ResponseEntity<Object> handle(ApiException e) {
@@ -40,46 +45,46 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (e.retryAfter() != null) {
             response.header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfter().toSeconds() + 1));
         }
-        return response.body(Problems.of(e.status(), e.getMessage(), e.errors()));
+        return response.body(problems.of(e.status(), e.detail(), e.errors()));
     }
 
-    /** İki eşzamanlı istek aynı adı yazarsa ikincisini benzersiz indeks durdurur. */
+    /** When two requests write the same name at once, the unique index stops the second. */
     @ExceptionHandler
     ResponseEntity<Object> handle(DuplicateKeyException e) {
         return respond(UniqueField.violatedBy(e.getMessage())
-                .map(unique -> Problems.of(HttpStatus.CONFLICT, unique.message(),
+                .map(unique -> problems.of(HttpStatus.CONFLICT, unique.message(),
                         Map.of(unique.field(), unique.message())))
-                .orElseGet(() -> Problems.of(HttpStatus.CONFLICT)));
+                .orElseGet(() -> problems.of(HttpStatus.CONFLICT)));
     }
 
     @ExceptionHandler
     ResponseEntity<Object> handle(AuthenticationException e) {
         if (e instanceof AuthenticationServiceException) {
-            // Kimlik yanlış değil, denetlenemedi (ör. veritabanı yanıt vermiyor).
+            // The credentials are not wrong, they could not be checked (for example, the database is down).
             return handle((Exception) e);
         }
-        return respond(Problems.of(HttpStatus.UNAUTHORIZED));
+        return respond(problems.of(HttpStatus.UNAUTHORIZED));
     }
 
     @ExceptionHandler
     ResponseEntity<Object> handle(AccessDeniedException e) {
-        return respond(Problems.of(HttpStatus.FORBIDDEN));
+        return respond(problems.of(HttpStatus.FORBIDDEN));
     }
 
     @ExceptionHandler
     ResponseEntity<Object> handle(MultipartException e) {
-        return respond(Problems.of(HttpStatus.BAD_REQUEST, "İstek gövdesi multipart/form-data biçiminde olmalı.", Map.of()));
+        return respond(problems.of(HttpStatus.BAD_REQUEST, new Message("error.multipart.required"), Map.of()));
     }
 
     @ExceptionHandler
     ResponseEntity<Object> handle(MethodArgumentTypeMismatchException e) {
-        return respond(Problems.invalid(Map.of(e.getName(), INVALID_VALUE)));
+        return respond(problems.of(HttpStatus.BAD_REQUEST, Message.INVALID, Map.of(e.getName(), Message.INVALID_VALUE)));
     }
 
     @ExceptionHandler
     ResponseEntity<Object> handle(Exception e) {
-        LOG.error("Beklenmeyen hata", e);
-        return respond(Problems.of(HttpStatus.INTERNAL_SERVER_ERROR));
+        LOG.error("Unexpected error", e);
+        return respond(problems.of(HttpStatus.INTERNAL_SERVER_ERROR));
     }
 
     @Override
@@ -87,10 +92,10 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             MethodArgumentNotValidException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new TreeMap<>();
         for (FieldError error : e.getBindingResult().getFieldErrors()) {
-            // "genreIds[0]" yerine "genreIds": form alanıyla eşleşsin.
+            // "genreIds" instead of "genreIds[0]", to match the form field.
             errors.putIfAbsent(error.getField().replaceFirst("\\[.*", ""), error.getDefaultMessage());
         }
-        return respond(Problems.invalid(errors));
+        return respond(problems.invalid(errors));
     }
 
     @Override
@@ -98,31 +103,31 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpMessageNotReadableException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         if (e.getCause() instanceof JacksonException cause && !cause.getPath().isEmpty()
                 && cause.getPath().getFirst().getPropertyName() != null) {
-            return respond(Problems.invalid(Map.of(cause.getPath().getFirst().getPropertyName(), INVALID_VALUE)));
+            return respond(problems.of(HttpStatus.BAD_REQUEST, Message.INVALID, Map.of(cause.getPath().getFirst().getPropertyName(), Message.INVALID_VALUE)));
         }
-        return respond(Problems.of(HttpStatus.BAD_REQUEST, "İstek gövdesi okunamadı.", Map.of()));
+        return respond(problems.of(HttpStatus.BAD_REQUEST, new Message("error.body.unreadable"), Map.of()));
     }
 
     @Override
     protected ResponseEntity<Object> handleMissingServletRequestPart(
             MissingServletRequestPartException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return respond(Problems.invalid(Map.of(e.getRequestPartName(), "Bu alan zorunlu.")));
+        return respond(problems.of(HttpStatus.BAD_REQUEST, Message.INVALID, Map.of(e.getRequestPartName(), Message.REQUIRED)));
     }
 
     @Override
     protected ResponseEntity<Object> handleMissingServletRequestParameter(
             MissingServletRequestParameterException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return respond(Problems.invalid(Map.of(e.getParameterName(), "Bu alan zorunlu.")));
+        return respond(problems.of(HttpStatus.BAD_REQUEST, Message.INVALID, Map.of(e.getParameterName(), Message.REQUIRED)));
     }
 
-    /** Spring'in kendi istisnaları: İngilizce açıklama yerine durum koduna göre Türkçe metin. */
+    /** Spring's own exceptions: our text for the status instead of their English description. */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
             Exception e, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         if (status.is5xxServerError()) {
-            LOG.error("Beklenmeyen hata", e);
+            LOG.error("Unexpected error", e);
         }
-        return createResponseEntity(Problems.of(status), headers, status, request);
+        return createResponseEntity(problems.of(status), headers, status, request);
     }
 
     private static ResponseEntity<Object> respond(ProblemDetail problem) {

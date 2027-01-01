@@ -2,7 +2,7 @@ FROM node:24-alpine AS build
 WORKDIR /build
 ENV NUXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json .npmrc ./
-# postinstall (nuxt prepare) kaynakları ister; derleme onu zaten yapar.
+# postinstall (nuxt prepare) needs the sources; the build does that step anyway.
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY . .
 RUN npm run build

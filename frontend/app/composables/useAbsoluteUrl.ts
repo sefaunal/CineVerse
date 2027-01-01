@@ -1,6 +1,6 @@
 import type { MaybeRefOrGetter } from 'vue'
 
-/** Paylaşım kartları göreli adres kabul etmez. */
+/** Share cards do not accept relative addresses. */
 export function useAbsoluteUrl(path: MaybeRefOrGetter<string | null | undefined>) {
   const base = useRuntimeConfig().public.siteUrl || useRequestURL().origin
   return () => {

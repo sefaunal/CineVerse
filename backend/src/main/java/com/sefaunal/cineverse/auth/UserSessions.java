@@ -23,13 +23,13 @@ public class UserSessions {
         this.contexts = contexts;
     }
 
-    /** Kullanıcıyı bu isteğin oturumuna yazar. */
+    /** Stores the user in the session of this request. */
     public void save(User user, HttpServletRequest request, HttpServletResponse response) {
         authenticate(user);
         contexts.saveContext(SecurityContextHolder.getContext(), request, response);
     }
 
-    /** Kullanıcıyı yalnızca bu istek için tanıtır. */
+    /** Identifies the user for this request only. */
     Authentication authenticate(User user) {
         CurrentUser current = CurrentUser.of(user).withoutPassword();
         Authentication authentication =
@@ -40,7 +40,7 @@ public class UserSessions {
         return authentication;
     }
 
-    /** Oturumu siler, beni-hatırla çerezini iptal eder; istek bundan sonra anonimdir. */
+    /** Ends the session and cancels the remember-me cookie; the rest of the request is anonymous. */
     public void terminate(HttpServletRequest request, HttpServletResponse response) {
         new SecurityContextLogoutHandler().logout(request, response, null);
         rememberMe.logout(request, response, null);

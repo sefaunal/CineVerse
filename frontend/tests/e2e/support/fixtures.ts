@@ -1,12 +1,16 @@
 import type { Cookie, Page } from '@playwright/test'
+import type { Theme } from '../../../shared/types/api'
 import { test as base, expect } from '@playwright/test'
+import en from '../../../i18n/locales/en.json' with { type: 'json' }
+import tr from '../../../i18n/locales/tr.json' with { type: 'json' }
 import { Api, Catalog, unique } from './api'
 
 export { expect } from '@playwright/test'
 export { file, unique } from './api'
 export * from './png'
+export { en, tr }
 
-export const PASSWORD = 'Deneme-Parola-1'
+export const PASSWORD = 'Sample-Pass-1'
 const adminUsername = process.env.E2E_ADMIN_USERNAME ?? ''
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? ''
 
@@ -17,15 +21,15 @@ export interface Member {
 }
 
 interface Problems {
-  /** Testin bilerek yol açtığı konsol hatası, ör. yanlış parolada 401. */
+  /** A console error the test causes on purpose, such as 401 for a wrong password. */
   expectConsole: (pattern: RegExp) => void
 }
 
 interface Accounts {
   register: () => Promise<Member>
-  /** Sayfayı bu üye olarak açar; giriş formu ayrıca sınanır. */
+  /** Opens the page as this member; the login form has its own tests. */
   signIn: (page: Page, member: Member) => Promise<void>
-  /** Yeni bir üye oluşturur ve sayfayı onun oturumuyla açar. */
+  /** Creates a new member and opens the page in their session. */
   asMember: (page: Page) => Promise<Member>
   asAdmin: (page: Page) => Promise<void>
 }
@@ -34,11 +38,11 @@ export const test = base.extend<
   { problems: Problems, catalog: Catalog, accounts: Accounts },
   { admin: { api: Api, cookies: Cookie[] } }
 >({
-  // Yönetici koşu boyunca bir kez giriş yapar.
+  // The administrator logs in once per run.
   admin: [async ({ playwright }, use, { project }) => {
     const context = await playwright.request.newContext({ baseURL: project.use.baseURL })
     const api = new Api(context)
-    expect(adminUsername && adminPassword, 'E2E_ADMIN_USERNAME ve E2E_ADMIN_PASSWORD tanımlı olmalı').toBeTruthy()
+    expect(adminUsername && adminPassword, 'E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD have to be set').toBeTruthy()
     await api.login(adminUsername, adminPassword)
     await use({ api, cookies: (await context.storageState()).cookies as Cookie[] })
     await context.dispose()
@@ -52,12 +56,12 @@ export const test = base.extend<
 
   accounts: async ({ playwright, admin, baseURL }, use) => {
     const register = async () => {
-      const username = `uye-${unique()}`
-      const member = { username, email: `${username}@example.com`, firstName: 'Ayşe' }
-      // Kayıt sayısı adres başına sınırlı; NUXT_TRUST_PROXY açık kurulumda her üye ayrı bir adresten gelir.
+      const username = `member-${unique()}`
+      const member = { username, email: `${username}@example.com`, firstName: 'Alice' }
+      // Registrations are limited per address; with NUXT_TRUST_PROXY on, every member comes from a separate one.
       const address = `198.18.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`
       const context = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { 'X-Forwarded-For': address } })
-      const response = await new Api(context).send('POST', '/auth/register', { data: { ...member, lastName: 'Yılmaz', password: PASSWORD } })
+      const response = await new Api(context).send('POST', '/auth/register', { data: { ...member, lastName: 'Smith', password: PASSWORD } })
       expect(response.status(), await response.text()).toBe(201)
       await context.dispose()
       return member
@@ -77,7 +81,7 @@ export const test = base.extend<
     })
   },
 
-  /** Her testte: konsol hatası, yakalanmamış istisna, CSP ihlali ya da sunucu-tarayıcı uyuşmazlığı olmamalı. */
+  /** In every test: no console error, uncaught exception, CSP violation or hydration mismatch. */
   problems: [async ({ context }, use) => {
     const expected: RegExp[] = []
     const found: string[] = []
@@ -91,11 +95,11 @@ export const test = base.extend<
     }
     context.on('page', watch)
     await use({ expectConsole: pattern => expected.push(pattern) })
-    expect(found.filter(text => !expected.some(pattern => pattern.test(text))), 'konsol hataları').toEqual([])
+    expect(found.filter(text => !expected.some(pattern => pattern.test(text))), 'console errors').toEqual([])
   }, { auto: true }],
 })
 
-/** Sunucudan gelen sayfa, Vue bağlanana kadar tıklamalara yanıt vermez. */
+/** A page rendered by the server does not react to clicks until Vue has taken over. */
 export async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => {
     const nuxt = (window as unknown as { useNuxtApp?: () => { isHydrating?: boolean } }).useNuxtApp
@@ -108,10 +112,21 @@ export async function open(page: Page, path: string): Promise<void> {
   await ready(page)
 }
 
-/** Sayfanın o anki zemin rengi, #rrggbb. */
-export async function expectBackground(page: Page, color: string): Promise<void> {
-  await expect(page.locator('html')).toHaveAttribute('style', new RegExp(`--bg: ?${color}(;|$)`))
-  const [r, g, b] = [1, 3, 5].map(start => Number.parseInt(color.slice(start, start + 2), 16))
-  await expect(page.locator('html')).toHaveCSS('background-color', `rgb(${r}, ${g}, ${b})`)
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', color)
+/** The whole page wears the given palette of a movie. */
+export async function expectPalette(page: Page, theme: Theme, mode: 'light' | 'dark' = 'light'): Promise<void> {
+  const rgb = (color: string) => `rgb(${[1, 3, 5].map(start => Number.parseInt(color.slice(start, start + 2), 16)).join(', ')})`
+  await expect(page.locator('html')).toHaveCSS('background-color', rgb(theme[mode].bg))
+  await expect(page.locator('html')).toHaveCSS('color', rgb(theme[mode].ink))
 }
+
+/** Opens "Language and appearance" and picks an option by its visible text. */
+export async function choosePreference(page: Page, messages: typeof en, option: string): Promise<void> {
+  await page.getByRole('button', { name: messages.preferences.title }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText(option, { exact: true }).click()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+}
+
+export const preferenceCookie = (baseURL: string, name: 'cineverse_locale' | 'cineverse_appearance', value: string) =>
+  ({ name, value, url: baseURL })

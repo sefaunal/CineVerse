@@ -52,10 +52,10 @@ public class CommentService {
     void delete(String id, CurrentUser user) {
         Comment comment = mongo.findById(id, Comment.class);
         if (comment == null) {
-            throw ApiException.notFound("Yorum bulunamadı.");
+            throw ApiException.notFound("error.comment.notFound");
         }
         if (!user.isAdmin() && !user.id().equals(comment.userId())) {
-            throw ApiException.forbidden("Yalnızca kendi yorumunuzu silebilirsiniz.");
+            throw ApiException.forbidden("error.comment.notYours");
         }
         mongo.remove(comment);
     }
@@ -65,9 +65,9 @@ public class CommentService {
     }
 
     private void requireMovie(String movieId) {
-        // Film paketi yorumlara bağlı olduğundan ters bağımlılık kurmamak için koleksiyona doğrudan bakılır.
+        // Looks at the collection directly: the movie package depends on comments, and the reverse would be a cycle.
         if (!mongo.exists(Query.query(Criteria.where("id").is(movieId)), Comment.class, "movies")) {
-            throw ApiException.notFound("Film bulunamadı.");
+            throw ApiException.notFound("error.movie.notFound");
         }
     }
 

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 
 const HEADERS = {
   'x-content-type-options': 'nosniff',
-  // YouTube oynatıcısı, kaynak adresi hiç gönderilmezse çalışmayı reddeder.
+  // The YouTube player refuses to work without any referrer.
   'referrer-policy': 'strict-origin-when-cross-origin',
   'x-frame-options': 'DENY',
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()',
@@ -12,7 +12,7 @@ function contentSecurityPolicy(nonce: string): string {
   return [
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}'`,
-    // Film renkleri style özniteliğiyle verilir; öznitelikler nonce taşıyamaz.
+    // Movie colours are set through style attributes, and attributes cannot carry a nonce.
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:`,
     `font-src 'self' data:`,
@@ -28,7 +28,7 @@ function contentSecurityPolicy(nonce: string): string {
 export default defineNitroPlugin((nitro) => {
   nitro.hooks.hook('request', (event) => {
     setResponseHeaders(event, HEADERS)
-    // app/plugins/csp.server.ts bu anahtarı uygulamanın kendi betiklerine yazar.
+    // app/plugins/csp.server.ts writes this nonce to the scripts of the application.
     event.context.cspNonce = randomBytes(16).toString('base64')
   })
 

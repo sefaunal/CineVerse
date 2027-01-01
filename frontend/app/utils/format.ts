@@ -1,26 +1,31 @@
-const ratingFormat = new Intl.NumberFormat('tr', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-// Saat dilimi sabit: sunucu ile tarayıcı aynı metni üretmezse sayfa yeniden çizilir.
-const dateFormat = new Intl.DateTimeFormat('tr', { dateStyle: 'long', timeZone: 'Europe/Istanbul' })
-const dayFormat = new Intl.DateTimeFormat('tr', { dateStyle: 'long', timeZone: 'UTC' })
-const countFormat = new Intl.NumberFormat('tr')
+/** Comment dates use one fixed time zone: server and browser have to render the same text. */
+const TIME_ZONE = 'Europe/Istanbul'
 
-export const formatRating = (rating: number) => ratingFormat.format(rating)
-/** Zaman damgası, ör. yorum tarihi. */
-export const formatDate = (instant: string) => dateFormat.format(new Date(instant))
-/** Saatsiz gün, ör. "2024-03-01". */
-export const formatDay = (day: string) => dayFormat.format(new Date(`${day}T00:00:00Z`))
-export const formatCount = (count: number) => countFormat.format(count)
+export const formatRating = (rating: number, locale: string) =>
+  new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(rating)
+
+/** For timestamps such as the date of a comment. */
+export const formatDate = (instant: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: TIME_ZONE }).format(new Date(instant))
+
+/** For days without a time, such as "2024-03-01". */
+export const formatDay = (day: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
+
+export const formatCount = (count: number, locale: string) => new Intl.NumberFormat(locale).format(count)
 export const yearOf = (day: string) => day.slice(0, 4)
 export const names = (terms: { name: string }[]) => terms.map(term => term.name).join(', ')
-export const initialOf = (name: string) => (Array.from(name.trim())[0] ?? '?').toLocaleUpperCase('tr')
-
-/** Aramada I, ı, İ ve i aynı harf sayılır; backend'in kuralıyla aynı. */
-export const searchKey = (text: string) =>
-  text.normalize('NFC').replace(/\s+/g, ' ').trim().replace(/[Iıİ]/g, 'i').toLowerCase()
+export const initialOf = (name: string, locale: string) => (Array.from(name.trim())[0] ?? '?').toLocaleUpperCase(locale)
 
 /**
- * Dev başlıklar sütuna sığsın: uzun adda punto küçülür, en uzun kelime de satırı taşırmaz.
- * Değerler main.css içindeki .poster-title kuralında kullanılır.
+ * Mirrors the rule of the backend: I, i, the dotless U+0131 and the dotted capital U+0130 count as the same letter.
+ */
+export const searchKey = (text: string) =>
+  text.normalize('NFC').replace(/\s+/g, ' ').trim().replace(/[I\u0131\u0130]/g, 'i').toLowerCase()
+
+/**
+ * Makes huge titles fit their column: long titles get smaller type, and the longest word never runs past the line.
+ * Used by .poster-title in main.css.
  */
 export function titleFit(title: string): Record<string, string> {
   const length = title.length

@@ -1,9 +1,10 @@
 import type { AddressInfo } from 'node:net'
 import { createServer, request, type IncomingMessage, type RequestListener, type RequestOptions, type Server } from 'node:http'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getCookie } from 'h3'
 import { proxyToBackend } from '../../server/utils/backendProxy'
 
-/** Gerçek iki HTTP sunucusu: önde vekil, arkada gelen isteği kaydeden bir backend. */
+/** Two real HTTP servers: the proxy in front, and a backend that records what arrives. */
 const config = { backendUrl: '', trustProxy: false }
 let backend: Server
 let proxy: Server
@@ -15,6 +16,7 @@ const listen = (server: Server) => new Promise<number>(resolve =>
 
 beforeAll(async () => {
   vi.stubGlobal('useRuntimeConfig', () => config)
+  vi.stubGlobal('getCookie', getCookie)
   vi.stubGlobal('createError', (input: { statusCode: number }) => Object.assign(new Error('http'), input))
   backend = createServer(async (req, res) => {
     const chunks: Buffer[] = []
@@ -46,7 +48,7 @@ beforeEach(() => {
   answer = (_, res) => res.end('ok')
 })
 
-/** fetch adresleri kendisi düzeltir ve bazı başlıkları yasaklar; burada istek olduğu gibi gönderilir. */
+/** fetch normalizes addresses and forbids some headers; here the request is sent exactly as given. */
 function call(path: string, options: RequestOptions = {}, body?: Buffer | string) {
   return new Promise<{ status: number, headers: IncomingMessage['headers'], rawHeaders: string[], body: string }>((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port: (proxy.address() as AddressInfo).port, path, ...options }, async (res) => {
@@ -91,10 +93,22 @@ describe('client address', () => {
   })
 })
 
+describe('language', () => {
+  it('is the one chosen on the site, whatever the browser prefers', async () => {
+    await call('/api/v1/movies', { headers: { 'Cookie': 'A=1; cineverse_locale=tr', 'Accept-Language': 'en-US,en;q=0.9' } })
+    expect(seen!.headers['accept-language']).toBe('tr')
+  })
+
+  it.each([undefined, 'cineverse_locale=de', 'cineverse_locale='])('is left to the browser with the cookie %j', async (cookie) => {
+    await call('/api/v1/movies', { headers: { 'Accept-Language': 'tr-TR,tr;q=0.9', ...(cookie && { Cookie: cookie }) } })
+    expect(seen!.headers['accept-language']).toBe('tr-TR,tr;q=0.9')
+  })
+})
+
 describe('paths', () => {
   it('forwards method, path and query unchanged', async () => {
-    await call('/api/v1/movies?q=%C5%9Fule%20%26&page=0', { method: 'PUT' })
-    expect(seen).toMatchObject({ method: 'PUT', url: '/api/v1/movies?q=%C5%9Fule%20%26&page=0' })
+    await call('/api/v1/movies?q=%C3%A9t%C3%A9%20%26&page=0', { method: 'PUT' })
+    expect(seen).toMatchObject({ method: 'PUT', url: '/api/v1/movies?q=%C3%A9t%C3%A9%20%26&page=0' })
   })
 
   it.each([
@@ -152,7 +166,7 @@ describe('messages', () => {
       const response = await call('/api/v1/movies')
       expect(response.status).toBe(502)
       expect(response.headers['content-type']).toContain('application/problem+json')
-      expect(JSON.parse(response.body)).toMatchObject({ status: 502, detail: expect.stringContaining('ulaşılamıyor') })
+      expect(JSON.parse(response.body)).toMatchObject({ status: 502, detail: expect.any(String) })
       expect(response.body).not.toContain('ECONNREFUSED')
     }
     finally {

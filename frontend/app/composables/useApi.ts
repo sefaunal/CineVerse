@@ -1,6 +1,6 @@
 import { appendResponseHeader, getRequestHeader, type H3Event } from 'h3'
 import type {
-  Actor, ActorInput, AdminUser, Comment, MovieCard, MovieDetail, MovieInput, MovieQuery, Page, RegisterInput, Role,
+  Actor, ActorInput, AdminUser, Comment, MovieCard, MovieDetail, MovieInput, MovieQuery, Page, Problem, RegisterInput, Role,
   Term, UserMe, UserStatus,
 } from '#shared/types/api'
 import { ApiError } from '~/utils/apiError'
@@ -21,7 +21,10 @@ function cookieValue(name: string): string | null {
   return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null
 }
 
-/** Sunucuda: tarayıcının çerezleri backend'e, backend'in bıraktıkları tarayıcıya ve aynı sayfanın sonraki isteklerine gider. */
+/**
+ * On the server: cookies of the browser go to the backend; cookies set by the backend go to the browser and to later
+ * requests of the same page.
+ */
 function serverCookies(event: H3Event) {
   const jar: Map<string, string> = event.context.backendCookies ??= new Map(
     (getRequestHeader(event, 'cookie') ?? '').split('; ').filter(Boolean).map((cookie): [string, string] => {
@@ -48,15 +51,6 @@ function serverCookies(event: H3Event) {
   }
 }
 
-async function send(url: string, init: RequestInit): Promise<Response> {
-  try {
-    return await fetch(url, init)
-  }
-  catch {
-    throw new ApiError(503, 'Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.')
-  }
-}
-
 function queryString(query: Query = {}): string {
   const params = new URLSearchParams()
   for (const [name, value] of Object.entries(query)) {
@@ -69,7 +63,7 @@ function queryString(query: Query = {}): string {
 
 function multipart(data: unknown, image: File | null): FormData {
   const form = new FormData()
-  // Tür belirtilmezse backend JSON bölümünü tanımaz.
+  // Without a type the backend does not recognise the JSON part.
   form.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }))
   if (image) {
     form.append('image', image)
@@ -81,10 +75,21 @@ export function useApi() {
   const event = import.meta.server ? useRequestEvent() : undefined
   const backendUrl = import.meta.server ? useRuntimeConfig().backendUrl : ''
   const me = useState<UserMe | null>('me', () => null)
+  const { $i18n } = useNuxtApp()
+  const unreachable = (status: number) => new ApiError(status, $i18n.t('errors.unreachable'))
+
+  async function send(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await fetch(url, init)
+    }
+    catch {
+      throw unreachable(503)
+    }
+  }
 
   async function execute(method: Method, path: string, { query, body }: RequestOptions): Promise<Response> {
     const url = `${backendUrl}${ROOT}${path}${queryString(query)}`
-    const headers: Record<string, string> = { accept: 'application/json' }
+    const headers: Record<string, string> = { 'accept': 'application/json', 'accept-language': $i18n.locale.value }
 
     if (import.meta.server) {
       const cookies = event && serverCookies(event)
@@ -116,7 +121,7 @@ export function useApi() {
       return { token, response: await send(url, init) }
     }
     const first = await attempt()
-    // 403 yetkisizlik de olabilir; yalnızca anahtar istek sırasında değişmişse (ör. başka sekmede çıkış) yeniden denenir.
+    // A 403 can also mean "not allowed". Retry only if the token changed meanwhile, for example by a logout in another tab.
     return first.response.status === 403 && cookieValue(CSRF_COOKIE) !== first.token
       ? (await attempt()).response
       : first.response
@@ -136,7 +141,12 @@ export function useApi() {
       if (response.status === 401 && !path.startsWith('/auth/')) {
         me.value = null
       }
-      throw ApiError.of(response.status, body)
+      // The proxy answers 502 itself when the backend is down; it knows no languages.
+      if (response.status === 502) {
+        throw unreachable(502)
+      }
+      const problem = (typeof body === 'object' && body !== null ? body : {}) as Partial<Problem>
+      throw new ApiError(response.status, problem.detail ?? $i18n.t('errors.unexpected'), problem.errors)
     }
     return body as T
   }

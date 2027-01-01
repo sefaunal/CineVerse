@@ -4,7 +4,7 @@ import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-/** EXIF verisinden yalnızca yön etiketi (1-8) okunur ve yalnızca o geri yazılır. */
+/** Reads only the orientation tag (1-8) from EXIF data, and writes back nothing else. */
 final class Exif {
 
     static final int NORMAL = 1;
@@ -13,7 +13,7 @@ final class Exif {
     private Exif() {
     }
 
-    /** @param tiff TIFF başlığıyla ("II" ya da "MM") başlayan veri; bozuksa yön normal sayılır */
+    /** @param tiff data starting with a TIFF header ("II" or "MM"); broken data counts as normal orientation */
     static int orientation(ByteBuffer tiff) {
         try {
             ByteBuffer data = tiff.slice();

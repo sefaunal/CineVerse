@@ -8,7 +8,7 @@ import org.springframework.data.mongodb.core.convert.MongoCustomConversions.Mong
 @Configuration
 class MongoConfig {
 
-    /** LocalDate, sunucunun saat diliminden bağımsız olarak UTC gece yarısı saklansın diye sürücünün kodlayıcıları. */
+    /** The driver's own codecs store a LocalDate as midnight UTC, whatever the time zone of the server. */
     @Bean
     MongoCustomConversions mongoCustomConversions() {
         return MongoCustomConversions.create(MongoConverterConfigurationAdapter::useNativeDriverJavaTimeCodecs);

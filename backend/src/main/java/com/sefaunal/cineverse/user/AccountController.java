@@ -29,11 +29,11 @@ class AccountController {
         this.sessions = sessions;
     }
 
-    record PasswordChange(@NotNull(message = "Mevcut parola zorunlu.") String currentPassword,
+    record PasswordChange(@NotNull(message = "{validation.currentPassword.required}") String currentPassword,
                           @PasswordLength String newPassword) {
     }
 
-    record PasswordConfirmation(@NotNull(message = "Parola zorunlu.") String password) {
+    record PasswordConfirmation(@NotNull(message = "{validation.password.required}") String password) {
     }
 
     @PutMapping
@@ -46,7 +46,7 @@ class AccountController {
     void changePassword(@AuthenticationPrincipal CurrentUser me, @Valid @RequestBody PasswordChange change,
                         HttpServletRequest request, HttpServletResponse response) {
         User user = users.changePassword(me.id(), change.currentPassword(), change.newPassword());
-        // Diğer oturumlar eski sürümde kalıp düşer; değişikliği yapan oturum yenisini alır.
+        // Other sessions keep the old version and end; the session that made the change gets the new one.
         sessions.save(user, request, response);
     }
 

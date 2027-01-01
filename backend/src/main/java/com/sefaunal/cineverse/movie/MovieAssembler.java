@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Kimlikleri adlara çevirir. Kaç film olursa olsun tür ve dil için birer sorgu yapılır. */
+/** Turns ids into names, with one query for genres and one for languages however many movies there are. */
 @Component
 class MovieAssembler {
 
@@ -57,7 +57,7 @@ class MovieAssembler {
         return records.stream().collect(Collectors.toMap(id, Function.identity()));
     }
 
-    /** Bu arada silinmiş kayıtlar atlanır. */
+    /** Skips records deleted in the meantime. */
     private static <T, R> List<R> resolve(List<String> ids, Map<String, T> records, Function<T, R> mapper) {
         return ids.stream().map(records::get).filter(Objects::nonNull).map(mapper).toList();
     }

@@ -10,7 +10,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.Collection;
 import java.util.List;
 
-/** Oturumdaki kullanıcı. Oturuma parola özeti olmadan ({@link #withoutPassword()}) konur. */
+/** The user of a session, stored there without the password hash ({@link #withoutPassword()}). */
 public record CurrentUser(String id, String username, String password, Role role, UserStatus status,
                           int credentialsVersion)
         implements UserDetails {

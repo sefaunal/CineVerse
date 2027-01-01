@@ -4,7 +4,7 @@ import com.sefaunal.cineverse.user.AdminBootstrap;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.stereotype.Component;
 
-/** Web sunucusu istek kabul etmeden önce indeksleri kurar ve ilk yöneticiyi oluşturur. */
+/** Creates the indexes and the first administrator before the web server accepts requests. */
 @Component
 class DatabaseInitializer implements SmartInitializingSingleton {
 

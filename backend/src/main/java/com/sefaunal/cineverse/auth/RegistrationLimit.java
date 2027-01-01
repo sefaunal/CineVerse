@@ -5,14 +5,14 @@ import org.springframework.stereotype.Component;
 
 import java.util.function.Supplier;
 
-/** Bir ağdan kısa sürede yüzlerce hesap açılmasını önler; yalnızca başarılı kayıtlar sayılır. */
+/** Keeps one network from creating hundreds of accounts in a short time; only successful registrations count. */
 @Component
 class RegistrationLimit {
 
     private static final int MAX_ACCOUNTS = 20;
 
     private final WindowCounter accounts = new WindowCounter(MAX_ACCOUNTS,
-            wait -> ApiException.tooMany("Bu ağdan kısa sürede çok fazla hesap açıldı.", wait));
+            wait -> ApiException.tooMany("error.registration.limit", wait));
 
     <T> T register(String ip, Supplier<T> registration) {
         String network = ClientNetwork.of(ip);

@@ -24,7 +24,7 @@ class MediaController {
 
     @GetMapping(ImageUrls.PATH + "{fileName}")
     ResponseEntity<Resource> image(@PathVariable String fileName) {
-        Path file = images.find(fileName).orElseThrow(() -> ApiException.notFound("Görsel bulunamadı."));
+        Path file = images.find(fileName).orElseThrow(() -> ApiException.notFound("error.image.notFound"));
         return ResponseEntity.ok()
                 .contentType(fileName.endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())

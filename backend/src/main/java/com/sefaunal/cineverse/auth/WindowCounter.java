@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
 
-/** Anahtar başına, ilk olaydan başlayan 15 dakikalık pencerede sayım. Bellektedir; yeniden başlatınca sıfırlanır. */
+/** Counts per key in a 15-minute window that starts with the first event. Kept in memory, so a restart clears it. */
 class WindowCounter {
 
     private static final long WINDOW_NANOS = Duration.ofMinutes(15).toNanos();
@@ -32,7 +32,7 @@ class WindowCounter {
         long now = System.nanoTime();
         Count current = counts.get(key);
         if (current == null || now - current.start() >= WINDOW_NANOS) {
-            // Sona yeniden eklenir: dolunca en eski pencere atılır.
+            // Re-inserted at the end, so the oldest window is dropped first when the map is full.
             counts.remove(key);
             counts.put(key, new Count(now, 1));
         } else if (current.value() >= limit) {

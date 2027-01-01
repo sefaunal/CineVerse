@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { MovieCard, Term } from '#shared/types/api'
 import { scrollBehavior } from '~/utils/motion'
-import { formatRating, names, titleFit, yearOf } from '~/utils/format'
+import { names, titleFit, yearOf } from '~/utils/format'
 
+const { t } = useI18n()
+const { formatRating } = useFormat()
 const { movies, movie, genres, genreId } = defineProps<{
   movies: MovieCard[]
   movie: MovieCard
@@ -17,7 +19,7 @@ const rail = useTemplateRef('rail')
 const selectedIndex = computed(() => movies.findIndex(item => item.id === movie.id))
 const facts = computed(() => [yearOf(movie.releaseDate), names(movie.genres), names(movie.languages)].filter(Boolean).join(', '))
 
-/** Ok tuşları seçimi kaydırır; rafın tamamı tek bir Tab durağıdır. */
+/** Arrow keys move the selection; the whole rail is a single tab stop. */
 function move(event: KeyboardEvent) {
   const last = movies.length - 1
   const current = Math.max(selectedIndex.value, 0)
@@ -42,11 +44,11 @@ watch(() => movie.id, async () => {
 </script>
 
 <template>
-  <StageHero class="max-lg:pb-(--nav-h)">
+  <StageHero class="max-xl:pb-(--nav-h)">
     <template #poster>
       <Transition name="poster-swap">
         <NuxtLink
-          :key="movie.id" :to="`/filmler/${movie.id}`" :aria-label="`${movie.title}, filmi aç`" tabindex="-1"
+          :key="movie.id" :to="`/movies/${movie.id}`" :aria-label="t('home.openTitle', { title: movie.title })" tabindex="-1"
           class="absolute inset-0 block bg-bg" :style="nameFor(movie.id)" @click="mark(movie.id)"
         >
           <PosterImage :src="movie.posterUrl" :title="movie.title" eager />
@@ -56,17 +58,17 @@ watch(() => movie.id, async () => {
 
     <div class="title-box gutter [--title-max:min(11vw,17.5svh,10.25rem)]">
       <h1 class="poster-title" :style="titleFit(movie.title)">{{ movie.title }}</h1>
-      <p class="mt-5 font-semibold">{{ facts }}. IMDb {{ formatRating(movie.rating) }}</p>
+      <p class="mt-5 font-semibold">{{ facts }}. {{ t('home.imdb', { rating: formatRating(movie.rating) }) }}</p>
       <p class="mt-2 line-clamp-3 max-w-[430px] text-lg">{{ movie.description }}</p>
       <div class="mt-6 flex flex-wrap gap-3">
-        <NuxtLink :to="`/filmler/${movie.id}`" class="btn btn-accent" @click="mark(movie.id)">Filmi aç</NuxtLink>
-        <button type="button" class="btn btn-line" @click="emit('random')">Bana bir film seç</button>
+        <NuxtLink :to="`/movies/${movie.id}`" class="btn btn-accent" @click="mark(movie.id)">{{ t('home.open') }}</NuxtLink>
+        <button type="button" class="btn btn-line" @click="emit('random')">{{ t('home.random') }}</button>
       </div>
     </div>
 
     <div class="mt-[clamp(20px,4vh,44px)] pb-6">
-      <div role="group" aria-label="Türe göre süz" class="rail gutter flex gap-1.5 py-1">
-        <button type="button" class="chip" :class="!genreId && 'chip-on'" :aria-pressed="!genreId" @click="emit('genre', null)">Hepsi</button>
+      <div role="group" :aria-label="t('home.genreFilter')" class="rail gutter flex gap-1.5 py-1">
+        <button type="button" class="chip" :class="!genreId && 'chip-on'" :aria-pressed="!genreId" @click="emit('genre', null)">{{ t('common.all') }}</button>
         <button
           v-for="genre in genres" :key="genre.id" type="button" class="chip" :class="genre.id === genreId && 'chip-on'"
           :aria-pressed="genre.id === genreId" @click="emit('genre', genre.id)"
@@ -74,7 +76,7 @@ watch(() => movie.id, async () => {
       </div>
       <p role="status" class="gutter" :class="status && 'pt-3 font-semibold'">{{ status }}</p>
       <div
-        ref="rail" role="group" aria-label="Film rafı, ok tuşlarıyla gez" data-testid="movie-rail"
+        ref="rail" role="group" :aria-label="t('home.rail')" data-testid="movie-rail"
         class="rail gutter relative flex h-[218px] items-end gap-3 py-1.5" @keydown="move"
       >
         <button
@@ -86,8 +88,8 @@ watch(() => movie.id, async () => {
         >
           <PosterImage :src="item.posterThumbUrl" :title="item.title" />
         </button>
-        <NuxtLink to="/filmler" class="flex h-[156px] w-[104px] flex-none items-end rounded-[10px] border-2 border-current p-2.5 leading-tight font-bold">
-          Tüm filmler
+        <NuxtLink to="/movies" class="flex h-[156px] w-[104px] flex-none items-end rounded-[10px] border-2 border-current p-2.5 leading-tight font-bold">
+          {{ t('home.allMovies') }}
         </NuxtLink>
       </div>
     </div>

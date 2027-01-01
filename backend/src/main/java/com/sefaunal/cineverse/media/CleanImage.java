@@ -10,19 +10,19 @@ import java.util.Set;
 import java.util.zip.CRC32;
 
 /**
- * Pikselleri yeniden kodlamadan dosyayı ayıklar: konum bilgisi gibi üst veriler, yorumlar ve dosya sonuna
- * eklenmiş veriler atılır; renk profili ile yön bilgisi kalır.
+ * Cleans a file without re-encoding its pixels: metadata such as the location, comments and anything appended to the
+ * file are dropped; the colour profile and the orientation stay.
  */
 record CleanImage(ImageFormat format, byte[] content, int orientation) {
 
-    /** Her tarama bütün görselin yeniden çözülmesi demektir; yüzlercesi küçük bir dosyayla sunucuyu kilitler. */
+    /** Every scan means decoding the whole image again; hundreds of them let a small file block the server. */
     private static final int MAX_JPEG_SCANS = 20;
     private static final byte[] EXIF_HEADER = {'E', 'x', 'i', 'f', 0, 0};
     private static final byte[] ICC_HEADER = "ICC_PROFILE\0".getBytes(StandardCharsets.US_ASCII);
     private static final int PNG_SIGNATURE_LENGTH = 8;
-    /** İmza ve ilk bölüm olan IHDR (13 bayt veri, 12 bayt çerçeve). */
+    /** The signature and the first chunk, IHDR (13 bytes of data, 12 of framing). */
     private static final int PNG_HEADER_END = PNG_SIGNATURE_LENGTH + 25;
-    /** Görüntüyü ve renklerini belirleyen bölümler; listede olmayan her şey atılır. */
+    /** Chunks that define the picture and its colours; everything else is dropped. */
     private static final Set<String> PNG_CHUNKS = Set.of("IHDR", "PLTE", "IDAT", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP",
             "sBIT", "cICP");
 
@@ -37,7 +37,7 @@ record CleanImage(ImageFormat format, byte[] content, int orientation) {
         } catch (IndexOutOfBoundsException | IllegalArgumentException e) {
             throw ApiException.unsupportedImage(ImageDecoder.UNREADABLE);
         }
-        throw ApiException.unsupportedImage("Yalnızca JPEG ve PNG görseller destekleniyor.");
+        throw ApiException.unsupportedImage("error.image.unsupported");
     }
 
     private static CleanImage jpeg(byte[] in) {
@@ -62,7 +62,7 @@ record CleanImage(ImageFormat format, byte[] content, int orientation) {
             int length = (in[position] & 0xFF) << 8 | in[position + 1] & 0xFF;
             int end = position + length;
             if (length < 2 || end > in.length) {
-                throw new IllegalArgumentException("JPEG bölümü dosyayı aşıyor");
+                throw new IllegalArgumentException("JPEG segment runs past the end of the file");
             }
             int data = position + 2;
             if (marker == 0xE1 && startsWith(in, data, EXIF_HEADER)) {
@@ -70,7 +70,7 @@ record CleanImage(ImageFormat format, byte[] content, int orientation) {
             }
             if (marker == 0xDA) {
                 if (++scans > MAX_JPEG_SCANS) {
-                    throw ApiException.unsupportedImage("Bu JPEG çok fazla katman içeriyor. Yeniden kaydedip deneyin.");
+                    throw ApiException.unsupportedImage("error.image.tooManyScans");
                 }
                 end = endOfScan(in, end);
             }
@@ -98,7 +98,7 @@ record CleanImage(ImageFormat format, byte[] content, int orientation) {
         return new CleanImage(ImageFormat.JPEG, out.toByteArray(), orientation);
     }
 
-    /** APP0 (JFIF), renk profili ve APP14 (renk dönüşümü) dışındaki uygulama bölümleri ile yorumlar atılır. */
+    /** Drops comments and all application segments except APP0 (JFIF), the colour profile and APP14 (colour transform). */
     private static boolean isJpegSegmentKept(int marker, byte[] in, int data) {
         if (marker == 0xFE) {
             return false;
@@ -111,7 +111,7 @@ record CleanImage(ImageFormat format, byte[] content, int orientation) {
                 || marker == 0xE2 && startsWith(in, data, ICC_HEADER);
     }
 
-    /** Sıkıştırılmış veride FF yalnızca FF00 (kaçış) ya da FFD0-D7 (yeniden başlatma) olarak geçer. */
+    /** Inside compressed data, FF only appears as FF00 (escape) or FFD0-D7 (restart). */
     private static int endOfScan(byte[] in, int position) {
         for (int i = position; i + 1 < in.length; i++) {
             int next = in[i + 1] & 0xFF;
@@ -132,7 +132,7 @@ record CleanImage(ImageFormat format, byte[] content, int orientation) {
             int length = input.getInt(position);
             long end = position + 12L + length;
             if (length < 0 || end > in.length) {
-                throw new IllegalArgumentException("PNG bölümü dosyayı aşıyor");
+                throw new IllegalArgumentException("PNG chunk runs past the end of the file");
             }
             String type = new String(in, position + 4, 4, StandardCharsets.ISO_8859_1);
             if (type.equals("IEND")) {
@@ -150,7 +150,7 @@ record CleanImage(ImageFormat format, byte[] content, int orientation) {
         if (orientation == Exif.NORMAL || chunks.length < PNG_HEADER_END) {
             return new CleanImage(ImageFormat.PNG, chunks, orientation);
         }
-        // Tarayıcılar yönü ancak görüntü verisinden önce gelirse uygular.
+        // Browsers only apply the orientation when it comes before the image data.
         ByteArrayOutputStream oriented = new ByteArrayOutputStream(chunks.length + 64);
         oriented.write(chunks, 0, PNG_HEADER_END);
         writePngChunk(oriented, "eXIf", Exif.withOrientation(orientation));

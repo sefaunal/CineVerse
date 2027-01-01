@@ -13,7 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
-/** Kişisel veri yazmaz: kullanıcı adı, IP, tarayıcı bilgisi ve arama metni (sorgu dizesi) bilerek dışarıda. */
+/** Logs no personal data: user name, IP, browser and search text (the query string) are left out on purpose. */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class RequestLogFilter extends OncePerRequestFilter {

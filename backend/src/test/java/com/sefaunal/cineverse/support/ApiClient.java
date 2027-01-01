@@ -35,6 +35,7 @@ public final class ApiClient {
     private final URI base;
     /** The app sees what the frontend proxy reports; separate addresses keep the login limits of the tests apart. */
     private final String ip;
+    private String acceptLanguage = "en-US,en;q=0.9";
     private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
 
     public ApiClient(TestApp app) {
@@ -44,6 +45,12 @@ public final class ApiClient {
     public ApiClient(TestApp app, String ip) {
         this.base = URI.create(app.baseUrl());
         this.ip = ip;
+    }
+
+    /** Value of Accept-Language for the following requests; null sends no header at all. */
+    public ApiClient speaking(String acceptLanguage) {
+        this.acceptLanguage = acceptLanguage;
+        return this;
     }
 
     /** An address no other client of this run uses. */
@@ -95,9 +102,10 @@ public final class ApiClient {
         URI uri = URI.create(base + (path.startsWith("/media") || path.startsWith("/actuator") ? "" : API) + path);
         HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60))
                 .method(method, body == null ? BodyPublishers.noBody() : BodyPublishers.ofByteArray(body))
-                // Contract: messages are Turkish whatever the browser asks for.
-                .header("Accept-Language", "en-US")
                 .header("X-Forwarded-For", ip);
+        if (acceptLanguage != null) {
+            request.header("Accept-Language", acceptLanguage);
+        }
         if (contentType != null) {
             request.header("Content-Type", contentType);
         }

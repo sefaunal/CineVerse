@@ -12,7 +12,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
-/** Görseli küçültüp yönünü düzelterek yeniden kodlar: avatarlar ve küçük sürümler. */
+/** Scales an image down, turns it upright and re-encodes it: avatars and thumbnails. */
 final class ImageScaler {
 
     private static final float JPEG_QUALITY = 0.86f;
@@ -20,10 +20,10 @@ final class ImageScaler {
     private ImageScaler() {
     }
 
-    /** Dik duran görüntünün sığacağı en büyük ölçü. Küçük görseller büyütülmez. */
+    /** The largest size of the upright image. Smaller images are never enlarged. */
     record Bounds(int width, int height) {
 
-        /** Kaynağın bu ölçüden kaç kat büyük olduğu; sığıyorsa 1 ya da daha az. */
+        /** How many times larger than these bounds the source is; 1 or less when it fits. */
         double ratio(int sourceWidth, int sourceHeight, int orientation) {
             boolean sideways = isSideways(orientation);
             return Math.max((double) (sideways ? sourceHeight : sourceWidth) / width,
@@ -33,7 +33,7 @@ final class ImageScaler {
 
     static CleanImage scale(BufferedImage source, int orientation, Bounds bounds) throws IOException {
         BufferedImage image = draw(source, orientation, bounds);
-        // Saydam alan varsa korunur; yoksa PNG'den gelen afiş de JPEG olur, çok daha küçüktür.
+        // Transparency is kept when there is any; otherwise a poster from a PNG becomes a much smaller JPEG.
         boolean transparent = hasTransparentPixel(image);
         ImageFormat format = transparent ? ImageFormat.PNG : ImageFormat.JPEG;
         return new CleanImage(format, encode(transparent ? image : withoutAlpha(image), format), Exif.NORMAL);
@@ -58,7 +58,7 @@ final class ImageScaler {
 
     private static BufferedImage draw(BufferedImage source, int orientation, Bounds bounds) {
         BufferedImage current = source;
-        // Tek adımda çok küçültmek pikselleri atlar ve kenarları tırtıklı bırakır; önce yarılanır.
+        // Shrinking a lot in one step skips pixels and leaves jagged edges, so halve it first.
         while (bounds.ratio(current.getWidth(), current.getHeight(), orientation) >= 2) {
             current = transform(current, Math.max(1, current.getWidth() / 2), Math.max(1, current.getHeight() / 2), Exif.NORMAL);
         }
@@ -93,7 +93,7 @@ final class ImageScaler {
         }
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                // Kenar yumuşatma opak görselde de 255'e çok yakın değerler bırakabilir.
+                // Interpolation can leave values just below 255 even in an opaque image.
                 if (image.getRGB(x, y) >>> 24 < 250) {
                     return true;
                 }
@@ -117,7 +117,7 @@ final class ImageScaler {
         return orientation >= 5;
     }
 
-    /** EXIF yönünü uygulayan dönüşüm: kaynak (x, y) noktasını dik görüntüdeki yerine taşır. */
+    /** Applies the EXIF orientation: moves a source point (x, y) to its place in the upright image. */
     private static AffineTransform upright(int orientation, int w, int h) {
         return switch (orientation) {
             case 2 -> new AffineTransform(-1, 0, 0, 1, w, 0);

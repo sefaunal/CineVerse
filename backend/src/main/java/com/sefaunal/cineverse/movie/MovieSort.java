@@ -22,7 +22,7 @@ enum MovieSort {
             case "release" -> RELEASE;
             case "rating" -> RATING;
             case "title" -> TITLE;
-            default -> throw ApiException.invalid("sort", "Sıralama newest, release, rating ya da title olmalı.");
+            default -> throw ApiException.invalid("sort", "error.sort.invalid");
         };
     }
 }

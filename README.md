@@ -1,149 +1,155 @@
 # CineVerse
 
-Filmleri, oyuncuları ve üye yorumlarını bir araya getiren film kataloğu. Her film kendi renklerini taşır: afiş yüklenince sunucu baskın renkleri çıkarır ve bütün arayüz seçili filmin renklerine bürünür.
+A movie catalogue with actors and member comments. Every movie brings its own colours: when a poster is uploaded, the server extracts its dominant colours and the whole interface takes them on, in a light and a dark version.
 
-- Film sahnesi, tür süzgeci, "Bana bir film seç", tam ekran arama (`/` ya da `Ctrl+K`)
-- Film ve oyuncu sayfaları, fragman, yorumlar
-- Üyelik: kayıt, giriş, profil, fotoğraf, parola, hesabı kapatma
-- Yönetim paneli: film, oyuncu, tür, dil ve üyeler
+- Movie stage, genre filter, "Pick a movie for me" and full-screen search (`/` or `Ctrl+K`)
+- Movie and actor pages with trailers and comments
+- Membership: sign up, log in, profile, photo, password, closing the account
+- Admin panel for movies, actors, genres, languages and members
+- English and Turkish, light and dark
 
-## Yapı
+## Layout
 
 ```
 backend/    REST API: Java 25, Spring Boot 4.2, MongoDB
-frontend/   Arayüz: Nuxt 4, Vue 3, TypeScript, Tailwind CSS 4
-deploy/     docker-compose.yaml ve .env.example
-docs/       api.md: backend ile frontend arasındaki sözleşme
-data/       Görseller ve veritabanı (git'e girmez, kurulumda oluşturulur)
+frontend/   Interface: Nuxt 4, Vue 3, TypeScript, Tailwind CSS 4
+deploy/     docker-compose.yaml and .env.example
+docs/       api.md, the contract between backend and frontend
+data/       Images and database (created during setup, never committed)
 ```
 
-Dışarıya yalnızca frontend'in portu açılır; `/api` ve `/media` isteklerini backend'e o iletir.
+Only the port of the frontend is published; it passes `/api` and `/media` on to the backend.
 
-## Docker ile kurulum
+## Setup with Docker
 
-Docker ve Compose eklentisi yeterlidir. Örnekte uygulama `/cineverse` klasöründedir.
+All you need is Docker with the Compose plugin. In this example the application lives in `/cineverse`.
 
 ```bash
-# Kök dizinde klasör açmak yönetici yetkisi ister; sonrasında klasör sizin olur.
+# Creating a folder in the root directory takes administrator rights; afterwards it is yours.
 sudo mkdir -p /cineverse
 sudo chown "$(id -u):$(id -g)" /cineverse
 git clone https://github.com/sefaunal/CineVerse.git /cineverse
 cd /cineverse
 
-# Kalıcı verinin duracağı klasörler. Görselleri 1000:1000 kullanıcısı yazar.
+# Folders for everything persistent. The images are written by user 1000:1000.
 mkdir -p data/images data/mongo
 sudo chown 1000:1000 data/images
 
 cp deploy/.env.example deploy/.env
 ```
 
-`deploy/.env` dosyasını açıp şunları doldurun:
+Open `deploy/.env` and fill in:
 
-| Değişken | Değer |
+| Variable | Value |
 |---|---|
-| `MONGO_PASSWORD` | `openssl rand -hex 24` çıktısı |
-| `CINEVERSE_REMEMBER_ME_KEY` | `openssl rand -hex 32` çıktısı |
-| `CINEVERSE_ADMIN_USERNAME`, `_EMAIL`, `_PASSWORD` | İlk yöneticinin bilgileri |
+| `MONGO_PASSWORD` | Output of `openssl rand -hex 24` |
+| `CINEVERSE_REMEMBER_ME_KEY` | Output of `openssl rand -hex 32` |
+| `CINEVERSE_ADMIN_USERNAME`, `_EMAIL`, `_PASSWORD` | Details of the first administrator |
 
-Diğer ayarların açıklaması dosyanın içindedir. Sonra başlatın:
+The file explains the other settings. Then start it:
 
 ```bash
 docker compose -f deploy/docker-compose.yaml up -d --build
 ```
 
-Site `http://localhost:3000` adresinde açılır. Portu `CINEVERSE_PORT` ile değiştirebilirsiniz.
+The site opens at `http://localhost:3000`. `CINEVERSE_PORT` changes the port.
 
-Başlamazsa `docker compose -f deploy/docker-compose.yaml logs backend` nedenini söyler. Sık görülenler: klasörler oluşturulmamıştır, `data/images` klasörünün sahibi `CINEVERSE_UID:CINEVERSE_GID` ile aynı değildir ya da `.env` içinde zorunlu bir değer boştur.
+If it does not start, `docker compose -f deploy/docker-compose.yaml logs backend` tells you why. The usual reasons: the folders were not created, `data/images` does not belong to `CINEVERSE_UID:CINEVERSE_GID`, or a required value in `.env` is empty.
 
-### İlk yönetici
+### First administrator
 
-Üç `CINEVERSE_ADMIN_*` değeri de doluysa ve veritabanında hiç yönetici yoksa hesap açılışta oluşturulur. Hesap oluştuktan sonra parolayı `.env` dosyasından silebilirsiniz. Giriş yapınca önce tür ve dil, sonra ilk filmi ekleyin.
+When all three `CINEVERSE_ADMIN_*` values are set and the database has no administrator, the account is created at startup. You can then remove the password from `.env`. After logging in, add genres and languages first, then your first movie.
 
 ### HTTPS
 
-Siteyi internete açarken önüne nginx ya da Caddy gibi bir ters vekil koyun ve `deploy/.env` içinde şunları ayarlayın:
+To put the site on the internet, place a reverse proxy such as nginx or Caddy in front of it and set this in `deploy/.env`:
 
 ```
 CINEVERSE_COOKIE_SECURE=true
 CINEVERSE_TRUST_PROXY=true
-CINEVERSE_PUBLIC_URL=https://film.ornek.com
+CINEVERSE_PUBLIC_URL=https://movies.example.com
 ```
 
-Uygulama kendi betik ve stil dosyalarını sıkıştırılmış olarak sunar ama HTML ve API yanıtlarını sıkıştırmaz. Bunu ters vekilde açın (Caddy: `encode zstd gzip`, nginx: `gzip on` ve `gzip_types application/json application/problem+json`).
+The application serves its own scripts and styles compressed, but not HTML and API responses. Turn that on in the reverse proxy (Caddy: `encode zstd gzip`, nginx: `gzip on` and `gzip_types application/json application/problem+json`).
 
-Arka arkaya iki vekil varsa (ör. Cloudflare ve nginx) uygulama yalnızca son vekilin yazdığı adresi görür ve bütün ziyaretçileri aynı IP sayar; deneme ve kayıt sınırları da herkes için ortak işler. Böyle bir kurulumda içteki vekili, dıştakinden gelen gerçek ziyaretçi adresini tek değer olarak yazacak şekilde ayarlayın (nginx: `real_ip_header` ve `set_real_ip_from`, ardından `proxy_set_header X-Forwarded-For $remote_addr`).
+With two proxies in a row (Cloudflare and nginx, for example) the application only sees the address written by the last one and takes every visitor for the same IP, so they all share the limits on attempts and registrations. In such a setup, make the inner proxy write the real visitor address it received from the outer one as the only value (nginx: `real_ip_header` and `set_real_ip_from`, then `proxy_set_header X-Forwarded-For $remote_addr`).
 
-Ters vekil `X-Forwarded-For` başlığını yazmalı ve en az 16 MB gövdeye izin vermelidir (nginx: `client_max_body_size 16m`). Port da yalnızca vekile açık olmalıdır; `CINEVERSE_TRUST_PROXY=true` iken siteye doğrudan ulaşan biri IP adresini taklit edebilir.
+The reverse proxy has to write the `X-Forwarded-For` header and accept bodies of at least 16 MB (nginx: `client_max_body_size 16m`). The port should be reachable by the proxy only: with `CINEVERSE_TRUST_PROXY=true`, anyone who reaches the site directly can forge their IP address.
 
-### Yedekleme
+### Backup
 
-Her şey `data/` klasöründedir. En basit yol, servisleri durdurup klasörü kopyalamaktır:
+Everything lives in `data/`. The simplest way is to stop the services and copy the folder:
 
 ```bash
 docker compose -f deploy/docker-compose.yaml stop
-sudo tar czf cineverse-yedek.tar.gz data
+sudo tar czf cineverse-backup.tar.gz data
 docker compose -f deploy/docker-compose.yaml start
 ```
 
-MongoDB çalışırken `data/mongo` klasörünü kopyalamayın, yedek bozuk olabilir. Durdurmadan yedek almak için veritabanını `mongodump` ile, görselleri dosya kopyasıyla alın:
+Do not copy `data/mongo` while MongoDB is running; the backup may be broken. For a backup without downtime, use `mongodump` for the database and a plain copy for the images:
 
 ```bash
 docker compose -f deploy/docker-compose.yaml exec -T mongo sh -c \
   'mongodump --quiet --archive --gzip -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db CineVerse' \
   > cineverse-db.gz
-tar czf cineverse-gorseller.tar.gz data/images
+tar czf cineverse-images.tar.gz data/images
 ```
 
-`deploy/.env` dosyasını da saklayın.
+Keep `deploy/.env` as well.
 
-Klasör yedeğini geri yüklemek için servisler kapalıyken arşivi açın:
+To restore a folder backup, unpack it while the services are down:
 
 ```bash
 docker compose -f deploy/docker-compose.yaml down
-sudo tar xzf cineverse-yedek.tar.gz
+sudo tar xzf cineverse-backup.tar.gz
 docker compose -f deploy/docker-compose.yaml up -d
 ```
 
-`mongodump` yedeği servisler çalışırken yüklenir. `--drop`, yedekte bulunan koleksiyonların şimdiki içeriğini siler:
+A `mongodump` backup is restored while the services are running. `--drop` deletes the current content of the collections in the backup:
 
 ```bash
 docker compose -f deploy/docker-compose.yaml exec -T mongo sh -c \
   'mongorestore --archive --gzip --drop -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' \
   < cineverse-db.gz
-sudo tar xzf cineverse-gorseller.tar.gz
+sudo tar xzf cineverse-images.tar.gz
 ```
 
-## Geliştirme
+## Development
 
-Java 25, Node.js 24 ve Docker gerekir.
+You need Java 25, Node.js 24 and Docker.
 
 ```bash
 # 1. MongoDB
 docker run -d --name cineverse-mongo -p 127.0.0.1:27017:27017 mongo:8.0
 
-# 2. Backend, http://localhost:8080 (görseller depo kökündeki data/images klasörüne yazılır)
+# 2. Backend, http://localhost:8080 (writes images to data/images in the root of the repository)
 cd backend
-export CINEVERSE_REMEMBER_ME_KEY=yalnizca-gelistirme-icin-uzun-bir-anahtar
-export CINEVERSE_ADMIN_USERNAME=admin CINEVERSE_ADMIN_EMAIL=admin@example.com CINEVERSE_ADMIN_PASSWORD=admin-parola
+export CINEVERSE_REMEMBER_ME_KEY=a-long-key-that-is-only-used-for-development
+export CINEVERSE_ADMIN_USERNAME=admin CINEVERSE_ADMIN_EMAIL=admin@example.com CINEVERSE_ADMIN_PASSWORD=admin-password
 ./mvnw spring-boot:run
 
-# 3. Frontend, http://localhost:3000 (ayrı bir terminalde)
+# 3. Frontend, http://localhost:3000 (in another terminal)
 cd frontend
 npm install
 npm run dev
 ```
 
-Frontend, backend adresini `NUXT_BACKEND_URL` değişkeninden alır; varsayılanı `http://localhost:8080`.
+The frontend takes the address of the backend from `NUXT_BACKEND_URL`; the default is `http://localhost:8080`.
 
-## Testler
+### Translations
+
+Everything in the repository is in English except the translations: `frontend/i18n/locales/` for the interface and `backend/src/main/resources/messages*.properties` for the messages of the API. Both languages have to have the same keys; keys used in the frontend are type-checked.
+
+## Tests
 
 ```bash
-cd backend && ./mvnw test        # Docker ister, MongoDB'yi kendisi başlatır
+cd backend && ./mvnw test              # needs Docker, starts MongoDB itself
 cd frontend && npm run typecheck
-cd frontend && npm test          # birim testleri
-cd frontend && npm run test:e2e  # Playwright; çalışan bir site ister
+cd frontend && npm test                # unit tests
+cd frontend && npm run test:e2e        # Playwright, against a running site
+cd frontend && npm run test:e2e:stack  # Playwright, on a clean installation it starts and removes
 ```
 
-## Lisans
+## License
 
 [GPL-3.0](LICENSE)

@@ -2,7 +2,7 @@ import { crc32, deflateSync } from 'node:zlib'
 
 type Rgb = [number, number, number]
 
-/** Tek renk ya da alt alta iki renkli, afiş oranında küçük bir PNG. */
+/** A small PNG in poster proportions: one color, or two colors above each other. */
 export function png(top: Rgb, bottom: Rgb = top, width = 80, height = 120): Buffer {
   const row = (color: Rgb) => Buffer.from([0, ...Array.from({ length: width }, () => color).flat()])
   const pixels = Buffer.concat(Array.from({ length: height }, (_, y) => row(y < height / 2 ? top : bottom)))

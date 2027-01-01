@@ -5,7 +5,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
 
-/** bcrypt bilerek yavaştır; giriş yağmuru bütün işlemciyi doldurup siteyi durdurmasın. */
+/** bcrypt is slow on purpose; a flood of logins must not use up every CPU core and stall the site. */
 class LimitedPasswordEncoder implements PasswordEncoder {
 
     private final PasswordEncoder delegate;

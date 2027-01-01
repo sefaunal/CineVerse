@@ -18,7 +18,7 @@ describe('values from the address bar', () => {
   })
 
   it('trims and limits search text', () => {
-    expect(queryText('  uzak yol ')).toBe('uzak yol')
+    expect(queryText('  long road ')).toBe('long road')
     expect(queryText('x'.repeat(300))).toHaveLength(100)
     expect(queryText(['a', 'b'])).toBe('')
     expect(queryText(undefined)).toBe('')

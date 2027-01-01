@@ -8,9 +8,9 @@ const { mark, nameFor } = useMorph()
 </script>
 
 <template>
-  <NuxtLink :to="`/filmler/${movie.id}`" class="group block rounded-xl" @click="mark(movie.id)">
+  <NuxtLink :to="`/movies/${movie.id}`" class="group block rounded-xl" @click="mark(movie.id)">
     <span
-      class="block aspect-2/3 overflow-hidden rounded-xl bg-bg transition-shadow group-hover:shadow-[0_0_0_4px_var(--bg)]"
+      class="palette block aspect-2/3 overflow-hidden rounded-xl bg-bg transition-shadow group-hover:shadow-[0_0_0_4px_var(--bg)]"
       :style="{ ...themeVars(movie.theme), ...nameFor(movie.id) }"
     >
       <PosterImage :src="movie.posterThumbUrl" :title="movie.title" />

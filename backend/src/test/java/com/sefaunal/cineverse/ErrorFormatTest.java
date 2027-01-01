@@ -19,21 +19,9 @@ class ErrorFormatTest extends ApiTest {
                 anonymous.get("/movies/65a000000000000000000001").problem(404),
                 anonymous.get("/movies?page=-1").problem(400),
                 anonymous.get("/admin/users").problem(401),
-                loggedIn("ayse").client().get("/admin/users").problem(403))) {
+                loggedIn("alice").client().get("/admin/users").problem(403))) {
             assertThat(response.json().path("type").asString()).as(response.request()).isNotBlank();
         }
-    }
-
-    @Test
-    void validationMessagesAreTurkishEvenForEnglishBrowsers() {
-        Response response = anonymous.post("/auth/register", map("firstName", "", "lastName", "", "username", "",
-                "email", "x", "password", "")).fieldErrors(400, "firstName", "lastName", "username", "email", "password");
-        response.json().path("errors").properties().forEach(error ->
-                assertThat(error.getValue().asString()).as(error.getKey())
-                        .doesNotContainIgnoringCase("must")
-                        .doesNotContainIgnoringCase("size")
-                        .doesNotContainIgnoringCase("valid")
-                        .doesNotContain("{", "}"));
     }
 
     @ParameterizedTest

@@ -11,8 +11,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.util.Map;
 
 /**
- * Kimlik biçimi tek yerde denetlenir. MongoDB "ABC" ile "abc" kimliğini aynı kayda çevirir ama metin olarak
- * saklanan başvurular eşleşmez; büyük harfli kimlik "kullanımda mı" ve "kendisi mi" denetimlerini atlatırdı.
+ * The single place that checks the form of an id. MongoDB resolves "ABC" and "abc" to the same record, but references
+ * stored as text do not match; an upper-case id would slip past the "in use" and "is it yourself" checks.
  */
 public final class Ids {
 
@@ -21,18 +21,18 @@ public final class Ids {
     private Ids() {
     }
 
-    /** Sorgu süzgecindeki kimlik; boşsa null döner. */
+    /** Id from a query filter; null when blank. */
     public static String filter(String field, String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
         if (!value.matches(PATTERN)) {
-            throw ApiException.invalid(field, "Geçersiz kimlik.");
+            throw ApiException.invalid(field, "error.id.invalid");
         }
         return value;
     }
 
-    /** Yoldaki {id} ve {...Id} değişkenleri: biçimi bozuk kimliğin kaydı olamaz. */
+    /** Path variables named {id} or {...Id}: a malformed id cannot belong to any record. */
     @Configuration
     static class PathCheck implements WebMvcConfigurer, HandlerInterceptor {
 
@@ -47,7 +47,7 @@ public final class Ids {
                 variables.forEach((name, value) -> {
                     boolean id = name.equals("id") || name.toString().endsWith("Id");
                     if (id && !value.toString().matches(PATTERN)) {
-                        throw ApiException.notFound("Aradığınız kayıt bulunamadı.");
+                        throw ApiException.notFound("problem.404.detail");
                     }
                 });
             }

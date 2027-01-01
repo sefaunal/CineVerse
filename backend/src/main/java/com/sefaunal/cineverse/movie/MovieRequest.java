@@ -16,23 +16,23 @@ import java.util.List;
 import java.util.Objects;
 
 record MovieRequest(
-        @NotBlank(message = "Film adı zorunlu.") @Size(max = 200, message = "Film adı en çok 200 karakter olabilir.")
+        @NotBlank(message = "{validation.title.required}") @Size(max = 200, message = "{validation.maxLength}")
         String title,
-        @NotBlank(message = "Açıklama zorunlu.") @Size(max = 5000, message = "Açıklama en çok 5000 karakter olabilir.")
+        @NotBlank(message = "{validation.description.required}") @Size(max = 5000, message = "{validation.maxLength}")
         String description,
-        @NotNull(message = "Yayın tarihi zorunlu.")
+        @NotNull(message = "{validation.releaseDate.required}")
         LocalDate releaseDate,
-        @NotNull(message = "Puan zorunlu.")
-        @DecimalMin(value = "0", message = "Puan 0 ile 10 arasında olmalı.")
-        @DecimalMax(value = "10", message = "Puan 0 ile 10 arasında olmalı.")
+        @NotNull(message = "{validation.rating.required}")
+        @DecimalMin(value = "0", message = "{validation.rating.range}")
+        @DecimalMax(value = "10", message = "{validation.rating.range}")
         BigDecimal rating,
-        @Pattern(regexp = "(?i)https?://[^\\s/]\\S*", message = "Fragman adresi http:// ya da https:// ile başlamalı.")
+        @Pattern(regexp = "(?i)https?://[^\\s/]\\S*", message = "{validation.trailerUrl.format}")
         String trailerUrl,
-        @NotEmpty(message = "En az bir tür seçin.")
-        List<@Pattern(regexp = Ids.PATTERN, message = "Geçersiz kimlik.") String> genreIds,
-        @NotEmpty(message = "En az bir dil seçin.")
-        List<@Pattern(regexp = Ids.PATTERN, message = "Geçersiz kimlik.") String> languageIds,
-        List<@Pattern(regexp = Ids.PATTERN, message = "Geçersiz kimlik.") String> actorIds) {
+        @NotEmpty(message = "{validation.genres.required}")
+        List<@Pattern(regexp = Ids.PATTERN, message = "{error.id.invalid}") String> genreIds,
+        @NotEmpty(message = "{validation.languages.required}")
+        List<@Pattern(regexp = Ids.PATTERN, message = "{error.id.invalid}") String> languageIds,
+        List<@Pattern(regexp = Ids.PATTERN, message = "{error.id.invalid}") String> actorIds) {
 
     MovieRequest {
         title = Texts.strip(title);

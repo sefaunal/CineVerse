@@ -5,6 +5,9 @@ spring:
     uri: "mongodb://localhost:27017/CineVerse"
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  messages:
+    # English (messages.properties), not the locale of the machine, for anything that is not translated.
+    fallback-to-system-locale: false
   servlet:
     multipart:
       max-file-size: 15MB
@@ -28,7 +31,8 @@ server:
         same-site: lax
         secure: ${cineverse.cookie-secure}
   tomcat:
-    # Sınırı aşan yüklemede gövde okunmadan bağlantı kapanırsa istemci 413 yerine kopuk bağlantı görür.
+    # If the connection closes before the rest of an oversized upload is read, the client sees a broken connection
+    # instead of the 413.
     max-swallow-size: 64MB
 
 management:

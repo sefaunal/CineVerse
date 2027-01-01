@@ -45,7 +45,7 @@ class SecurityConfig {
     private static final int MIN_KEY_LENGTH = 32;
     private static final Duration REMEMBER_ME = Duration.ofDays(7);
 
-    /** Görseller uzun süre önbelleklenir; yanıtlarında oturum ya da CSRF çerezi bulunmamalı. */
+    /** Images are cached for a long time, so their responses must not carry session or CSRF cookies. */
     @Bean
     @Order(1)
     SecurityFilterChain publicResources(HttpSecurity http) throws Exception {
@@ -105,7 +105,7 @@ class SecurityConfig {
                                                 TokenBasedRememberMeServices rememberMe) {
         DaoAuthenticationProvider password = new DaoAuthenticationProvider(userDetailsService);
         password.setPasswordEncoder(passwordEncoder);
-        // Hesap durumuna paroladan sonra bakılır; yoksa engelli hesap daha hızlı yanıt vererek kendini belli eder.
+        // The account status is checked after the password; a banned account would give itself away by answering faster.
         password.setPreAuthenticationChecks(user -> { });
         password.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
         return new ProviderManager(password, new RememberMeAuthenticationProvider(rememberMe.getKey()));
@@ -129,16 +129,16 @@ class SecurityConfig {
         return repository;
     }
 
-    /** Geçersiz ya da engellenmiş hesabın çerezi AbstractRememberMeServices içindeki durum denetiminde reddedilir. */
+    /** AbstractRememberMeServices checks the account status and rejects the cookie of a banned or closed account. */
     @Bean
     TokenBasedRememberMeServices rememberMeServices(CineVerseProperties properties, UserDetailsService userDetailsService) {
         String key = properties.rememberMeKey();
         if (key == null || key.length() < MIN_KEY_LENGTH) {
-            throw new StartupException("CINEVERSE_REMEMBER_ME_KEY tanımlı değil ya da " + MIN_KEY_LENGTH + " karakterden kısa.",
-                    "Rastgele bir anahtar üretip tanımlayın, örneğin: openssl rand -hex 32");
+            throw new StartupException("CINEVERSE_REMEMBER_ME_KEY is missing or shorter than " + MIN_KEY_LENGTH + " characters.",
+                    "Generate a random key and set it, for example: openssl rand -hex 32");
         }
         TokenBasedRememberMeServices services = new TokenBasedRememberMeServices(key, userDetailsService);
-        // Denetleyici yalnızca kullanıcı "beni hatırla" dediğinde çağırır.
+        // The controller calls this only when the user asked to be remembered.
         services.setAlwaysRemember(true);
         services.setTokenValiditySeconds((int) REMEMBER_ME.toSeconds());
         services.setUseSecureCookie(properties.cookieSecure());

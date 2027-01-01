@@ -3,6 +3,7 @@ package com.sefaunal.cineverse.user;
 import com.sefaunal.cineverse.auth.PasswordAttempts;
 import com.sefaunal.cineverse.common.ApiException;
 import com.sefaunal.cineverse.common.Keys;
+import com.sefaunal.cineverse.common.Message;
 import com.sefaunal.cineverse.common.PageResponse;
 import com.sefaunal.cineverse.common.Paging;
 import com.sefaunal.cineverse.common.TextSearch;
@@ -26,8 +27,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Güncellemeler belgenin tamamını değil yalnızca değişen alanları yazar. Aksi halde profilini kaydeden kullanıcı,
- * o sırada uygulanan bir engellemeyi eski değerle ezebilirdi.
+ * Updates write only the changed fields, never the whole document. Otherwise someone saving their profile could
+ * overwrite a ban applied at the same moment with the old value.
  */
 @Service
 public class UserService {
@@ -48,7 +49,7 @@ public class UserService {
     }
 
     public User register(RegisterRequest request) {
-        Map<String, String> taken = new LinkedHashMap<>();
+        Map<String, Message> taken = new LinkedHashMap<>();
         if (users.existsByUsernameKey(Keys.ofAccount(request.username()))) {
             taken.put("username", UniqueField.USER_USERNAME.message());
         }
@@ -56,7 +57,7 @@ public class UserService {
             taken.put("email", UniqueField.USER_EMAIL.message());
         }
         if (!taken.isEmpty()) {
-            throw ApiException.conflict("Kullanıcı adı ya da e-posta kullanılıyor.", taken);
+            throw ApiException.conflict("error.account.taken", taken);
         }
         return create(request, Role.USER);
     }
@@ -103,7 +104,7 @@ public class UserService {
         return get(id);
     }
 
-    /** Yönetici sayısını etkileyen işlemler sırayla çalışır; yoksa iki yönetici aynı anda ayrılıp sistemi yöneticisiz bırakabilir. */
+    /** Everything that affects the number of administrators runs one at a time; two leaving at once could leave none. */
     synchronized void deactivate(String id, String password) {
         requireAnotherActiveAdmin(requirePassword(id, password, "password"));
         update(id, Update.update("status", UserStatus.DEACTIVATED));
@@ -142,7 +143,7 @@ public class UserService {
 
     private User requireManageable(String adminId, String id) {
         if (adminId.equals(id)) {
-            throw ApiException.conflict("Kendi rolünüzü ya da durumunuzu değiştiremezsiniz.");
+            throw ApiException.conflict("error.user.self");
         }
         return get(id);
     }
@@ -150,14 +151,14 @@ public class UserService {
     private void requireAnotherActiveAdmin(User user) {
         if (user.role() == Role.ADMIN && user.status() == UserStatus.ACTIVE
                 && !users.existsByRoleAndStatusAndIdNot(Role.ADMIN, UserStatus.ACTIVE, user.id())) {
-            throw ApiException.conflict("Son etkin yönetici hesabı kapatılamaz.");
+            throw ApiException.conflict("error.user.lastAdmin");
         }
     }
 
     private User requirePassword(String id, String password, String field) {
         User user = get(id);
         if (!attempts.verifyOwn(id, () -> passwordEncoder.matches(password, user.passwordHash()))) {
-            throw ApiException.invalid(field, "Parola yanlış.");
+            throw ApiException.invalid(field, "error.password.wrong");
         }
         return user;
     }
@@ -175,6 +176,6 @@ public class UserService {
     }
 
     private static ApiException userNotFound() {
-        return ApiException.notFound("Kullanıcı bulunamadı.");
+        return ApiException.notFound("error.user.notFound");
     }
 }

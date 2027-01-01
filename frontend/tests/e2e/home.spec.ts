@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test'
 import type { MovieDetail, Term } from '../../shared/types/api'
-import { BLUE, CREAM, expect, expectBackground, GREEN, open, png, RED, test, unique } from './support/fixtures'
+import { BLUE, CREAM, expect, expectPalette, GREEN, open, png, RED, test, unique } from './support/fixtures'
 
-const rail = (page: Page) => page.getByRole('group', { name: /^Film rafı/ })
-const genres = (page: Page) => page.getByRole('group', { name: 'Türe göre süz' })
+const rail = (page: Page) => page.getByRole('group', { name: /^Movie rail/ })
+const genres = (page: Page) => page.getByRole('group', { name: 'Filter by genre' })
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
 
-test.describe('masaüstü sahnesi', () => {
+test.describe('desktop stage', () => {
   let genre: Term
   let red: MovieDetail
   let blue: MovieDetail
@@ -15,28 +15,28 @@ test.describe('masaüstü sahnesi', () => {
   test.beforeEach(async ({ page, catalog }) => {
     genre = await catalog.genre()
     const genreIds = [genre.id]
-    red = await catalog.movie({ title: `Kırmızı ${unique()}`, genreIds, rating: 8.4 }, png(RED, CREAM))
-    blue = await catalog.movie({ title: `Mavi ${unique()}`, genreIds }, png(BLUE, CREAM))
-    green = await catalog.movie({ title: `Yeşil ${unique()}`, genreIds }, png(GREEN, CREAM))
-    expect(new Set([red, blue, green].map(movie => movie.theme.bg)).size, 'üç ayrı tema').toBe(3)
+    red = await catalog.movie({ title: `Red ${unique()}`, genreIds, rating: 8.4 }, png(RED, CREAM))
+    blue = await catalog.movie({ title: `Blue ${unique()}`, genreIds }, png(BLUE, CREAM))
+    green = await catalog.movie({ title: `Green ${unique()}`, genreIds }, png(GREEN, CREAM))
+    expect(new Set([red, blue, green].map(movie => movie.theme.light.bg)).size, 'three different themes').toBe(3)
     await open(page, '/')
   })
 
-  test('film seçilince ad, bağlantı ve renkler değişir', async ({ page }) => {
+  test('selecting a movie changes title, link and colors', async ({ page }) => {
     await genres(page).getByRole('button', { name: genre.name }).click()
     await expect(rail(page).getByRole('button')).toHaveCount(3)
     await expect(title(page)).toHaveText(green.title)
-    await expectBackground(page, green.theme.bg)
+    await expectPalette(page, green.theme)
 
     await rail(page).getByRole('button', { name: red.title }).click()
     await expect(title(page)).toHaveText(red.title)
     await expect(rail(page).getByRole('button', { pressed: true })).toHaveAccessibleName(red.title)
-    await expect(page.getByText('IMDb 8,4').filter({ visible: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Filmi aç', exact: true })).toHaveAttribute('href', `/filmler/${red.id}`)
-    await expectBackground(page, red.theme.bg)
+    await expect(page.getByText('IMDb 8.4').filter({ visible: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open movie', exact: true })).toHaveAttribute('href', `/movies/${red.id}`)
+    await expectPalette(page, red.theme)
   })
 
-  test('raf ok tuşlarıyla gezilir', async ({ page }) => {
+  test('the rail works with arrow keys', async ({ page }) => {
     await genres(page).getByRole('button', { name: genre.name }).click()
     const button = (movie: MovieDetail) => rail(page).getByRole('button', { name: movie.title })
     await button(green).focus()
@@ -51,7 +51,7 @@ test.describe('masaüstü sahnesi', () => {
     await expect(title(page)).toHaveText(green.title)
   })
 
-  test('tür süzgeci', async ({ page, catalog }) => {
+  test('genre filter', async ({ page, catalog }) => {
     const other = await catalog.genre()
     const lonely = await catalog.movie({ genreIds: [other.id] })
     const empty = await catalog.genre()
@@ -63,30 +63,30 @@ test.describe('masaüstü sahnesi', () => {
     await expect(genres(page).getByRole('button', { pressed: true })).toHaveText(other.name)
 
     await genres(page).getByRole('button', { name: empty.name }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Bu türde henüz film yok.' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'There are no movies in this genre yet.' })).toBeVisible()
     await expect(title(page)).toHaveText(lonely.title)
 
-    await genres(page).getByRole('button', { name: 'Hepsi' }).click()
+    await genres(page).getByRole('button', { name: 'All', exact: true }).click()
     await expect(rail(page).getByRole('button', { name: green.title })).toBeVisible()
   })
 
-  test('rastgele film, görünenden farklıdır ve rafta seçilir', async ({ page }) => {
+  test('a random movie differs from the shown one and is selected in the rail', async ({ page }) => {
     await genres(page).getByRole('button', { name: genre.name }).click()
     await expect(title(page)).toHaveText(green.title)
-    await page.getByRole('button', { name: 'Bana bir film seç' }).click()
+    await page.getByRole('button', { name: 'Pick a movie for me' }).click()
     await expect(title(page)).not.toHaveText(green.title)
-    await expect(genres(page).getByRole('button', { name: 'Hepsi' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(genres(page).getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(rail(page).getByRole('button', { pressed: true })).toHaveAccessibleName(await title(page).innerText())
   })
 
-  test('filmden geri dönünce seçim korunur', async ({ page }) => {
+  test('coming back from a movie keeps the selection', async ({ page }) => {
     await genres(page).getByRole('button', { name: genre.name }).click()
     await rail(page).getByRole('button', { name: blue.title }).click()
-    await page.getByRole('link', { name: 'Filmi aç', exact: true }).click()
-    await expect(page).toHaveURL(`/filmler/${blue.id}`)
+    await page.getByRole('link', { name: 'Open movie', exact: true }).click()
+    await expect(page).toHaveURL(`/movies/${blue.id}`)
     await page.goBack()
     await expect(rail(page).getByRole('button')).toHaveCount(3)
     await expect(title(page)).toHaveText(blue.title)
-    await expectBackground(page, blue.theme.bg)
+    await expectPalette(page, blue.theme)
   })
 })

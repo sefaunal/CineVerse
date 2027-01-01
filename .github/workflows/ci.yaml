@@ -16,6 +16,11 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Turkish changes upper and lower case of "i", which must never reach ids, enums or user names.
+        locale: [en, tr]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,8 +31,8 @@ jobs:
           java-version: '25'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      # MongoDB'yi testler Testcontainers ile kendileri açar.
-      - run: mvn -B -ntp verify
+      # The tests start MongoDB themselves through Testcontainers.
+      - run: mvn -B -ntp verify -DargLine=-Duser.language=${{ matrix.locale }}
         working-directory: backend
 
   frontend:
@@ -68,7 +73,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # İmajları derler, temiz bir kurulum açar, testleri koşar ve kurulumu siler.
+      # Builds the images, starts a clean installation, runs the tests and removes it.
       - run: npm run test:e2e:stack
         env:
           E2E_BUILD: '1'

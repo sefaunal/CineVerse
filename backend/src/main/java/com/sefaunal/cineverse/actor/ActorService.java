@@ -95,7 +95,7 @@ public class ActorService {
     void delete(String id) {
         Actor deleted = references.whileDeleting(() -> {
             if (mongo.exists(Query.query(Criteria.where("actorIds").is(id)), "movies")) {
-                throw ApiException.conflict("Bu oyuncu en az bir filmde yer alıyor, silinemez.");
+                throw ApiException.conflict("error.actor.inUse");
             }
             return mongo.findAndRemove(byId(id), Actor.class);
         });
@@ -110,6 +110,6 @@ public class ActorService {
     }
 
     private static ApiException actorNotFound() {
-        return ApiException.notFound("Oyuncu bulunamadı.");
+        return ApiException.notFound("error.actor.notFound");
     }
 }

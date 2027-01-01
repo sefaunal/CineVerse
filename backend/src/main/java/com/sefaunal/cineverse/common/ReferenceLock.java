@@ -6,8 +6,8 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Supplier;
 
 /**
- * Film kaydı, seçtiği oyuncu/tür/dilin var olduğunu denetleyip yazarken o kayıtlar silinemez. Süreç içi kilit
- * yeterlidir, çünkü tek backend örneği çalışır; birden çok örnek için MongoDB işlemleri gerekirdi.
+ * While a movie checks that its actors, genres and languages exist and is then written, none of those can be deleted.
+ * An in-process lock is enough because a single backend instance runs; several would need MongoDB transactions.
  */
 @Component
 public class ReferenceLock {

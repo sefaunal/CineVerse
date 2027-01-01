@@ -24,8 +24,8 @@ class AdminUserApiTest extends ApiTest {
 
     @Test
     void listShowsStatusAndNoPassword() {
-        TestUser user = register("ayse");
-        JsonNode listed = admin.get("/admin/users?q=ayse").items().getFirst();
+        TestUser user = register("alice");
+        JsonNode listed = admin.get("/admin/users?q=alice").items().getFirst();
         assertThat(listed.propertyNames()).containsExactlyInAnyOrder("id", "firstName", "lastName", "username",
                 "email", "role", "avatarUrl", "createdAt", "status");
         assertThat(listed.path("id").asString()).isEqualTo(user.id());
@@ -35,27 +35,27 @@ class AdminUserApiTest extends ApiTest {
 
     @Test
     void searchIsPartialAndIgnoresCase() {
-        register("ayse");
-        register("mehmet");
-        assertThat(usernames("q=MEHM")).containsExactly("mehmet");
-        assertThat(usernames("")).containsExactlyInAnyOrder(TestApp.ADMIN_USERNAME, "ayse", "mehmet");
+        register("alice");
+        register("martin");
+        assertThat(usernames("q=MART")).containsExactly("martin");
+        assertThat(usernames("")).containsExactlyInAnyOrder(TestApp.ADMIN_USERNAME, "alice", "martin");
     }
 
     @Test
     void roleAndStatusFiltersCombine() {
-        TestUser secondAdmin = register("yonetici");
+        TestUser secondAdmin = register("manager");
         setRole(secondAdmin, "ADMIN").expect(200);
-        setStatus(register("yasakli"), "BANNED").expect(200);
-        TestUser closed = loggedIn("kapali");
+        setStatus(register("blocked"), "BANNED").expect(200);
+        TestUser closed = loggedIn("retired");
         closed.client().post("/me/deactivate", map("password", PASSWORD)).expect(204);
         register("normal");
 
-        assertThat(usernames("role=ADMIN")).containsExactlyInAnyOrder(TestApp.ADMIN_USERNAME, "yonetici");
-        assertThat(usernames("role=USER")).containsExactlyInAnyOrder("yasakli", "kapali", "normal");
-        assertThat(usernames("status=BANNED")).containsExactly("yasakli");
-        assertThat(usernames("status=DEACTIVATED")).containsExactly("kapali");
+        assertThat(usernames("role=ADMIN")).containsExactlyInAnyOrder(TestApp.ADMIN_USERNAME, "manager");
+        assertThat(usernames("role=USER")).containsExactlyInAnyOrder("blocked", "retired", "normal");
+        assertThat(usernames("status=BANNED")).containsExactly("blocked");
+        assertThat(usernames("status=DEACTIVATED")).containsExactly("retired");
         assertThat(usernames("role=USER&status=ACTIVE")).containsExactly("normal");
-        assertThat(usernames("role=ADMIN&status=ACTIVE&q=yone")).containsExactly("yonetici");
+        assertThat(usernames("role=ADMIN&status=ACTIVE&q=mana")).containsExactly("manager");
         assertThat(usernames("role=ADMIN&status=BANNED")).isEmpty();
     }
 
@@ -78,7 +78,7 @@ class AdminUserApiTest extends ApiTest {
 
     @Test
     void roleAndStatusChangesReturnTheUser() {
-        TestUser user = register("ayse");
+        TestUser user = register("alice");
         JsonNode promoted = setRole(user, "ADMIN").expect(200).json();
         assertThat(promoted.path("id").asString()).isEqualTo(user.id());
         assertThat(promoted.path("role").asString()).isEqualTo("ADMIN");
@@ -109,22 +109,22 @@ class AdminUserApiTest extends ApiTest {
     @ParameterizedTest
     @ValueSource(strings = {"ROOT", "", "BANNED", "admin "})
     void invalidRolesAreRejected(String role) {
-        TestUser user = register("ayse");
+        TestUser user = register("alice");
         setRole(user, role).problem(400);
-        assertThat(usernames("role=USER&status=ACTIVE")).containsExactly("ayse");
+        assertThat(usernames("role=USER&status=ACTIVE")).containsExactly("alice");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"DEACTIVATED", "GONE", ""})
     void invalidStatusesAreRejected(String status) {
-        TestUser user = register("ayse");
+        TestUser user = register("alice");
         setStatus(user, status).problem(400);
-        assertThat(usernames("status=ACTIVE&q=ayse")).containsExactly("ayse");
+        assertThat(usernames("status=ACTIVE&q=alice")).containsExactly("alice");
     }
 
     @Test
     void missingValuesAreRejected() {
-        TestUser user = register("ayse");
+        TestUser user = register("alice");
         admin.put("/admin/users/" + user.id() + "/role", map()).problem(400);
         admin.put("/admin/users/" + user.id() + "/status", map()).problem(400);
     }

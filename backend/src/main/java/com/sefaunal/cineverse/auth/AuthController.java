@@ -30,12 +30,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Çıkış ({@code POST /auth/logout}) SecurityConfig'de tanımlıdır. */
+/** Logout ({@code POST /auth/logout}) is defined in SecurityConfig. */
 @RestController
 @RequestMapping("/api/v1/auth")
 class AuthController {
 
-    private static final String WRONG_CREDENTIALS = "Kullanıcı adı ya da parola hatalı.";
+    private static final String WRONG_CREDENTIALS = "error.credentials.wrong";
 
     private final UserService users;
     private final AuthenticationManager authenticationManager;
@@ -57,8 +57,8 @@ class AuthController {
         this.rememberMe = rememberMe;
     }
 
-    record LoginRequest(@NotBlank(message = "Kullanıcı adı zorunlu.") String username,
-                        @NotNull(message = "Parola zorunlu.") String password,
+    record LoginRequest(@NotBlank(message = "{validation.username.required}") String username,
+                        @NotNull(message = "{validation.password.required}") String password,
                         Boolean rememberMe) {
         LoginRequest {
             username = Texts.strip(username);
@@ -100,7 +100,7 @@ class AuthController {
         if (Boolean.TRUE.equals(login.rememberMe())) {
             rememberMe.loginSuccess(request, response, authentication);
         } else {
-            // Önceki hesaptan kalmış bir çerez, bu oturum bitince o hesabı geri getirmesin.
+            // A cookie left by another account must not bring that account back when this session ends.
             rememberMe.logout(request, response, null);
         }
         return UserMe.of(user);
@@ -121,7 +121,7 @@ class AuthController {
             throw ApiException.unauthorized(WRONG_CREDENTIALS);
         }
         User user = users.get(verified.get().id());
-        // Parola denetlendikten sonra değiştiyse eski parolayla yeni sürüm oturumu açılmasın.
+        // The password may have changed after it was checked; the old one must not open a session of the new version.
         if (user.credentialsVersion() != verified.get().credentialsVersion()) {
             throw ApiException.unauthorized(WRONG_CREDENTIALS);
         }

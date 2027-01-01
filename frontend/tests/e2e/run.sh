@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Temiz bir kurulum açar, tarayıcı testlerini koşar, kurulumu verileriyle birlikte siler.
-#   npm run test:e2e:stack                        bütün testler, hazır imajlarla
-#   E2E_BUILD=1 npm run test:e2e:stack            önce imajları derler
-#   npm run test:e2e:stack -- search.spec.ts      seçilen testler
+# Starts a clean installation, runs the browser tests, then removes the installation with its data.
+#   npm run test:e2e:stack                        all tests, with the existing images
+#   E2E_BUILD=1 npm run test:e2e:stack            builds the images first
+#   npm run test:e2e:stack -- search.spec.ts      selected tests
 set -euo pipefail
 
 frontend="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -20,7 +20,7 @@ CINEVERSE_PORT=$port
 CINEVERSE_HOST_DATA_DIR=$work/data
 CINEVERSE_UID=$(id -u)
 CINEVERSE_GID=$(id -g)
-# Testler üyeleri ayrı adreslerden kaydeder (adres başına kayıt sınırı var).
+# The tests register members from separate addresses, because registrations are limited per address.
 CINEVERSE_TRUST_PROXY=true
 MONGO_USERNAME=cineverse
 MONGO_PASSWORD=$(random 24)
@@ -37,7 +37,7 @@ finish() {
     compose logs --no-color --tail 80 backend frontend || true
   fi
   compose down --volumes --timeout 5 || true
-  # MongoDB dosyaları başka bir kullanıcıya aittir; konteyner içinden silinir.
+  # The MongoDB files belong to another user, so they are deleted from inside a container.
   docker run --rm -v "$work/data:/data" --entrypoint sh mongo:8.0 -c 'rm -rf /data/mongo /data/images' || true
   rm -rf "$work"
   exit "$status"

@@ -5,7 +5,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Ağır işlerin aynı anda en çok kaç tane çalışacağını sınırlar; sıra gelmezse 503 döner. */
+/** Limits how many heavy jobs run at once; answers 503 when no turn comes up in time. */
 public final class Gate implements AutoCloseable {
 
     private static final Duration RETRY_AFTER = Duration.ofSeconds(10);
@@ -16,8 +16,8 @@ public final class Gate implements AutoCloseable {
     private final AtomicInteger waiting = new AtomicInteger();
 
     /**
-     * @param maxWaiting fazlası beklemeden geri çevrilir; yoksa bekleyenler bütün istek iş parçacıklarını tutup
-     *                   siteyi durdurabilir
+     * @param maxWaiting callers beyond this are turned away at once; otherwise the waiting ones could hold every
+     *                   request thread and stall the site
      */
     public Gate(int permits, int maxWaiting, Duration maxWait) {
         this.permits = new Semaphore(permits, true);
@@ -25,7 +25,7 @@ public final class Gate implements AutoCloseable {
         this.maxWait = maxWait;
     }
 
-    /** {@code try (var turn = gate.enter())} ile kullanılır. */
+    /** Use as {@code try (var turn = gate.enter())}. */
     public Gate enter() {
         if (permits.tryAcquire()) {
             return this;

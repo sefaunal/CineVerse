@@ -11,8 +11,8 @@ const HOP_BY_HOP = new Set([
 const IDLE_TIMEOUT_MS = 60_000
 
 /**
- * Önde güvenilen bir ters vekil varsa onun eklediği son değer, yoksa bağlantının kendi adresi. Listenin
- * önceki değerlerini istemci uydurmuş olabilir.
+ * The last value, added by a trusted reverse proxy if there is one, otherwise the address of the connection itself.
+ * Earlier values in the list may be made up by the client.
  */
 function clientAddress(event: H3Event): string {
   const forwarded = event.node.req.headers['x-forwarded-for']
@@ -20,7 +20,7 @@ function clientAddress(event: H3Event): string {
   return last || (event.node.req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
 }
 
-/** İstemcinin gönderdiği X-Forwarded-* ve Forwarded başlıkları atılır; yalnızca bilinen değerler yazılır. */
+/** Drops X-Forwarded-* and Forwarded headers sent by the client and writes only values known to be true. */
 function requestHeaders(event: H3Event): OutgoingHttpHeaders {
   const incoming = event.node.req.headers
   const headers: OutgoingHttpHeaders = {}
@@ -32,6 +32,10 @@ function requestHeaders(event: H3Event): OutgoingHttpHeaders {
   }
   if (incoming['transfer-encoding'] !== undefined) {
     headers['transfer-encoding'] = 'chunked'
+  }
+  const language = getCookie(event, 'cineverse_locale')
+  if (language === 'tr' || language === 'en') {
+    headers['accept-language'] = language
   }
   headers['x-forwarded-for'] = clientAddress(event)
   if (incoming.host) {
@@ -45,9 +49,9 @@ function responseHeaders(incoming: IncomingHttpHeaders): OutgoingHttpHeaders {
 }
 
 /**
- * İsteği backend'e akıtarak iletir: gövde belleğe alınmaz, birden çok Set-Cookie ayrı ayrı korunur.
+ * Streams the request to the backend: bodies are not buffered, and several Set-Cookie headers stay separate.
  *
- * @param prefix adres çözümlendikten sonra da bu önekte kalmalı; "/api/%2e%2e/actuator" dışarı çıkamaz
+ * @param prefix has to match after the address is resolved too, so "/api/%2e%2e/actuator" cannot escape
  */
 export async function proxyToBackend(event: H3Event, prefix: '/api/' | '/media/'): Promise<void> {
   const base = new URL(useRuntimeConfig(event).backendUrl)
@@ -59,14 +63,14 @@ export async function proxyToBackend(event: H3Event, prefix: '/api/' | '/media/'
   const { req, res } = event.node
   const send = target.protocol === 'https:' ? httpsRequest : httpRequest
   const upstream = send(target, { method: req.method, headers: requestHeaders(event), timeout: IDLE_TIMEOUT_MS })
-  upstream.on('timeout', () => upstream.destroy(new Error('Backend zaman aşımı')))
+  upstream.on('timeout', () => upstream.destroy(new Error('Backend timed out')))
   res.on('close', () => upstream.destroy())
 
   const answered = new Promise<IncomingMessage>((resolve, reject) => {
     upstream.once('response', resolve)
     upstream.once('error', reject)
   })
-  // Backend gövdenin tamamını okumadan yanıt verebilir (ör. 413); o durumda yazma hatası yanıtı bozmamalı.
+  // The backend may answer before reading the whole body (413, for example); the write error must not spoil that answer.
   pipeline(req, upstream).catch(() => {})
 
   let response: IncomingMessage
@@ -77,8 +81,8 @@ export async function proxyToBackend(event: H3Event, prefix: '/api/' | '/media/'
     if (!res.headersSent && !res.destroyed) {
       res.writeHead(502, { 'content-type': 'application/problem+json; charset=utf-8', 'cache-control': 'no-store' })
       res.end(JSON.stringify({
-        type: 'about:blank', title: 'Sunucuya ulaşılamıyor', status: 502,
-        detail: 'Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.',
+        type: 'about:blank', title: 'Server unreachable', status: 502,
+        detail: 'The server cannot be reached right now. Try again in a moment.',
       }))
     }
     return

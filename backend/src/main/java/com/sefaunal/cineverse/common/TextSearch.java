@@ -9,14 +9,14 @@ public final class TextSearch {
     private TextSearch() {
     }
 
-    /** {@link Keys#ofName} ile üretilmiş alanlarda metni düz metin olarak arar. Boş aramada null döner. */
+    /** Finds the text literally in fields made with {@link Keys#ofName}. Returns null for an empty query. */
     public static Pattern containing(String query) {
         String key = query == null ? "" : Keys.ofName(query);
         if (key.isEmpty()) {
             return null;
         }
         if (key.length() > MAX_LENGTH) {
-            throw ApiException.invalid("q", "Arama metni en çok " + MAX_LENGTH + " karakter olabilir.");
+            throw ApiException.invalid("q", "error.search.tooLong", MAX_LENGTH);
         }
         return Pattern.compile(Pattern.quote(key));
     }

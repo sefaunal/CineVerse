@@ -31,10 +31,10 @@ class UploadedImageTest extends ApiTest {
     /** Uploads to the given place and returns the file as it is served. */
     private byte[] served(String place, byte[] image) {
         String url = switch (place) {
-            case "avatar" -> loggedIn("ayse").client().put("/me/avatar", Multipart.image(image)).expect(200)
+            case "avatar" -> loggedIn("alice").client().put("/me/avatar", Multipart.image(image)).expect(200)
                     .json().path("avatarUrl").asString();
-            case "poster" -> admin.post("/admin/movies", Multipart.data(movieData("Film", genre("Dram"),
-                    language("Türkçe"))).withImage(image)).expect(201).json().path("posterUrl").asString();
+            case "poster" -> admin.post("/admin/movies", Multipart.data(movieData("Film", genre("Drama"),
+                    language("English"))).withImage(image)).expect(201).json().path("posterUrl").asString();
             default -> uploadPhoto(image).expect(201).json().path("photoUrl").asString();
         };
         return anonymous.get(url).expect(200).body();
@@ -167,7 +167,7 @@ class UploadedImageTest extends ApiTest {
     void jpegsWithMoreThan20ScansAreRejected(int scans, int fillBytes) {
         byte[] jpeg = Jpegs.withScans(Jpegs.progressive(PICTURE), scans, fillBytes);
         uploadPhoto(jpeg).problem(415);
-        loggedIn("ayse").client().put("/me/avatar", Multipart.image(jpeg)).problem(415);
+        loggedIn("alice").client().put("/me/avatar", Multipart.image(jpeg)).problem(415);
         assertThat(app.imageFiles()).isEmpty();
     }
 

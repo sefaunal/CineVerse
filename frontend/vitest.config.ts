@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
-// Yalnızca saf fonksiyonlar sınanır; Nuxt'ın kendisi ayağa kaldırılmaz.
+// Only pure functions are tested here; Nuxt itself is not started.
 export default defineConfig({
   test: { dir: 'tests/unit', environment: 'node' },
 })

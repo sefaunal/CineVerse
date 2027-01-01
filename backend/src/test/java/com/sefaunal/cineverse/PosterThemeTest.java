@@ -6,6 +6,7 @@ import com.sefaunal.cineverse.support.Multipart;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
 import java.awt.Color;
@@ -72,22 +73,53 @@ class PosterThemeTest extends ApiTest {
     @MethodSource("posters")
     void everyPosterGetsAReadableTheme(String description, BufferedImage poster) {
         JsonNode theme = admin.post("/admin/movies",
-                        Multipart.data(movieData("Film", genre("Dram"), language("Türkçe")))
+                        Multipart.data(movieData("Film", genre("Drama"), language("English")))
                                 .withImage(Images.encode(poster, "png")))
                 .expect(201).json().path("theme");
 
-        assertThat(theme.propertyNames()).containsExactlyInAnyOrder("bg", "ink", "accent", "accentInk");
-        for (String key : List.of("bg", "ink", "accent", "accentInk")) {
-            assertThat(theme.path(key).asString()).as(key).matches("#[0-9a-fA-F]{6}");
+        assertThat(theme.propertyNames()).containsExactlyInAnyOrder("light", "dark");
+        for (String mode : List.of("light", "dark")) {
+            JsonNode palette = theme.path(mode);
+            assertThat(palette.propertyNames()).as(mode).containsExactlyInAnyOrder("bg", "ink", "accent", "accentInk");
+            palette.properties().forEach(color ->
+                    assertThat(color.getValue().asString()).as("%s.%s", mode, color.getKey()).matches("#[0-9a-f]{6}"));
+            assertThat(contrast(palette, "ink", "bg")).as("%s ink/bg in %s", mode, palette).isGreaterThanOrEqualTo(4.5);
+            assertThat(contrast(palette, "accentInk", "accent")).as("%s accentInk/accent in %s", mode, palette)
+                    .isGreaterThanOrEqualTo(4.5);
+            assertThat(contrast(palette, "accent", "bg")).as("%s accent/bg in %s", mode, palette).isGreaterThanOrEqualTo(3);
         }
-        assertThat(contrast(theme, "ink", "bg")).as("ink/bg in %s", theme).isGreaterThanOrEqualTo(4.5);
-        assertThat(contrast(theme, "accentInk", "accent")).as("accentInk/accent in %s", theme).isGreaterThanOrEqualTo(4.5);
+        assertThat(luminance(color(theme, "light", "bg"))).as("light.bg in %s", theme).isGreaterThanOrEqualTo(0.25);
+        assertThat(luminance(color(theme, "dark", "bg"))).as("dark.bg in %s", theme).isLessThanOrEqualTo(0.06);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0xc81e1e, 0xe07000, 0xc8a000, 0x1e8c32, 0x1f6f78, 0x1e46c8, 0x6e28b4, 0xc81e8c})
+    void bothPalettesKeepTheHueOfThePoster(int rgb) {
+        Color poster = new Color(rgb);
+        JsonNode theme = admin.post("/admin/movies",
+                        Multipart.data(movieData("Film", genre("Drama"), language("English"))).withImage(Images.png(poster)))
+                .expect(201).json().path("theme");
+        for (String mode : List.of("light", "dark")) {
+            Color background = color(theme, mode, "bg");
+            double distance = Math.abs(hue(background) - hue(poster));
+            assertThat(Math.min(distance, 1 - distance) * 360).as("hue of %s.bg in %s", mode, theme).isLessThanOrEqualTo(40);
+            assertThat(background.getRed() == background.getGreen() && background.getGreen() == background.getBlue())
+                    .as("%s.bg is gray in %s", mode, theme).isFalse();
+        }
+    }
+
+    private static double hue(Color color) {
+        return Color.RGBtoHSB(color.getRed(), color.getGreen(), color.getBlue(), null)[0];
+    }
+
+    private static Color color(JsonNode theme, String mode, String name) {
+        return Color.decode(theme.path(mode).path(name).asString());
     }
 
     /** WCAG 2 contrast ratio. */
-    private static double contrast(JsonNode theme, String first, String second) {
-        double a = luminance(Color.decode(theme.path(first).asString()));
-        double b = luminance(Color.decode(theme.path(second).asString()));
+    private static double contrast(JsonNode palette, String first, String second) {
+        double a = luminance(Color.decode(palette.path(first).asString()));
+        double b = luminance(Color.decode(palette.path(second).asString()));
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     }
 

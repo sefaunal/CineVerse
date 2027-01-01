@@ -7,45 +7,54 @@ async function expectAccessible(page: Page, where: string) {
   expect.soft(violations.map(({ id, nodes }) => `${id}: ${nodes.map(node => `${node.target.join(' ')} ${node.failureSummary}`).join('\n')}`), where).toEqual([])
 }
 
-for (const [device, viewport] of [['masaüstü', { width: 1280, height: 800 }], ['telefon', { width: 390, height: 844 }]] as const) {
-  test.describe(device, () => {
-    test.use({ viewport })
+const COMBINATIONS = (['light', 'dark'] as const).flatMap(colorScheme => [
+  { colorScheme, device: 'desktop', viewport: { width: 1280, height: 800 } },
+  { colorScheme, device: 'phone', viewport: { width: 390, height: 844 } },
+])
 
-    test('herkese açık sayfalar', async ({ page, catalog, admin, problems }) => {
+for (const { colorScheme, device, viewport } of COMBINATIONS) {
+  test.describe(`${device}, ${colorScheme}`, () => {
+    test.use({ viewport, colorScheme })
+
+    test('public pages', async ({ page, catalog, admin, problems }) => {
       problems.expectConsole(/status of 404/)
       const actor = await catalog.actor(undefined, png(BLUE))
       const genreIds = [(await catalog.genre()).id]
       await catalog.movie({ genreIds }, png(BLUE, CREAM))
       const movie = await catalog.movie({ genreIds, actorIds: [actor.id], trailerUrl: 'https://vimeo.com/76979871' }, png(RED, CREAM))
-      await admin.api.comment(movie.id, 'Güzel film.')
-      for (const path of ['/', '/filmler', `/filmler/${movie.id}`, '/oyuncular', `/oyuncular/${actor.id}`, '/giris', '/kayit', '/yok']) {
+      await admin.api.comment(movie.id, 'Nice movie.')
+      for (const path of ['/', '/movies', `/movies/${movie.id}`, '/actors', `/actors/${actor.id}`, '/login', '/register', '/missing']) {
         await open(page, path)
         await expectAccessible(page, path)
       }
-      await open(page, '/filmler')
+      await open(page, '/movies')
       await page.keyboard.press('/')
-      await page.getByRole('searchbox', { name: 'Film, oyuncu veya tür' }).fill(actor.name)
-      await expect(page.getByRole('dialog').getByRole('region', { name: 'Filmler' })).toBeVisible()
-      await expectAccessible(page, 'arama')
+      await page.getByRole('searchbox', { name: 'Movie, actor or genre' }).fill(actor.name)
+      await expect(page.getByRole('dialog').getByRole('region', { name: 'Movies' })).toBeVisible()
+      await expectAccessible(page, 'search')
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Language and appearance' }).click()
+      await expect(page.getByRole('dialog', { name: 'Language and appearance' })).toBeVisible()
+      await expectAccessible(page, 'preferences')
     })
 
-    test('hesap ve panel', async ({ page, catalog, accounts, problems }) => {
+    test('account and panel', async ({ page, catalog, accounts, problems }) => {
       problems.expectConsole(/status of 400/)
       const movie = await catalog.movie()
       await accounts.asAdmin(page)
-      for (const path of ['/hesap', '/yonetim/filmler', '/yonetim/oyuncular', '/yonetim/turler', '/yonetim/uyeler']) {
+      for (const path of ['/account', '/admin/movies', '/admin/actors', '/admin/genres', '/admin/members']) {
         await open(page, path)
         await expectAccessible(page, path)
       }
-      await open(page, '/yonetim/filmler')
+      await open(page, '/admin/movies')
       await page.getByRole('button', { name: movie.title }).click()
-      await page.getByLabel('Film adı').fill('')
-      await page.getByRole('button', { name: 'Kaydet' }).click()
-      await expect(page.getByLabel('Film adı')).toHaveAttribute('aria-invalid', 'true')
-      await expectAccessible(page, 'hatalı film formu')
-      await page.getByRole('button', { name: 'Filmi sil' }).click()
+      await page.getByLabel('Title').fill('')
+      await page.getByRole('button', { name: 'Save' }).click()
+      await expect(page.getByLabel('Title')).toHaveAttribute('aria-invalid', 'true')
+      await expectAccessible(page, 'movie form with errors')
+      await page.getByRole('button', { name: 'Delete movie' }).click()
       await expect(page.getByRole('alertdialog')).toBeVisible()
-      await expectAccessible(page, 'onay penceresi')
+      await expectAccessible(page, 'confirmation dialog')
     })
   })
 }

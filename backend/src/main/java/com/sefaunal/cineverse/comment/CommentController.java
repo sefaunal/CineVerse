@@ -29,8 +29,8 @@ class CommentController {
         this.comments = comments;
     }
 
-    record CommentRequest(@NotBlank(message = "Yorum boş olamaz.")
-                          @Size(max = 1200, message = "Yorum en çok 1200 karakter olabilir.") String text) {
+    record CommentRequest(@NotBlank(message = "{validation.comment.required}")
+                          @Size(max = 1200, message = "{validation.maxLength}") String text) {
         CommentRequest {
             text = Texts.strip(text);
         }

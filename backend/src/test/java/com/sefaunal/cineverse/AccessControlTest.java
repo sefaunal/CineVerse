@@ -50,16 +50,16 @@ class AccessControlTest extends ApiTest {
 
     @Test
     void correctCredentialsWithoutCsrfTokenDoNotLogIn() {
-        register("ayse");
+        register("alice");
         ApiClient client = newClient();
-        client.sendJson("POST", "/auth/login", map("username", "ayse", "password", PASSWORD), null).problem(403);
+        client.sendJson("POST", "/auth/login", map("username", "alice", "password", PASSWORD), null).problem(403);
         assertThat(client.isLoggedIn()).isFalse();
     }
 
     @Test
     void registrationWithoutCsrfTokenCreatesNothing() {
-        newClient().sendJson("POST", "/auth/register", registration("ayse"), null).problem(403);
-        assertThat(storedDocumentsContaining("ayse@example.com")).isEmpty();
+        newClient().sendJson("POST", "/auth/register", registration("alice"), null).problem(403);
+        assertThat(storedDocumentsContaining("alice@example.com")).isEmpty();
     }
 
     @Test
@@ -77,7 +77,7 @@ class AccessControlTest extends ApiTest {
             "POST,/admin/languages,false", "PUT,/admin/languages/{id},false", "DELETE,/admin/languages/{id},false"})
     void adminEndpointsRejectEveryoneElse(String method, String path, boolean multipart) {
         call(anonymous, method, path, multipart, anonymous.csrfToken()).problem(401);
-        ApiClient user = loggedIn("ayse").client();
+        ApiClient user = loggedIn("alice").client();
         call(user, method, path, multipart, user.csrfToken()).problem(403);
     }
 
@@ -91,15 +91,15 @@ class AccessControlTest extends ApiTest {
 
     @Test
     void aNormalUserCannotCreateContent() {
-        ApiClient user = loggedIn("ayse").client();
-        String genreId = genre("Dram");
-        String languageId = language("Türkçe");
+        ApiClient user = loggedIn("alice").client();
+        String genreId = genre("Drama");
+        String languageId = language("English");
 
-        user.post("/admin/genres", map("name", "Sızma")).problem(403);
-        user.post("/admin/movies", Multipart.data(movieData("Sızma", genreId, languageId))
+        user.post("/admin/genres", map("name", "Intrusion")).problem(403);
+        user.post("/admin/movies", Multipart.data(movieData("Intrusion", genreId, languageId))
                 .withImage(Images.png(TEAL))).problem(403);
 
-        assertThat(Response.strings(anonymous.get("/genres").array(), "name")).containsExactly("Dram");
+        assertThat(Response.strings(anonymous.get("/genres").array(), "name")).containsExactly("Drama");
         assertThat(anonymous.get("/movies").items()).isEmpty();
         assertThat(app.imageFiles()).isEmpty();
     }

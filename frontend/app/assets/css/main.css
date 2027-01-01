@@ -5,28 +5,60 @@
   --color-ink: var(--ink);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
-  --color-accent-inverse: var(--accent-inverse);
-  --color-accent-inverse-ink: var(--accent-inverse-ink);
-  --color-night: #1c0a12;
-  --color-cream: #ffeadb;
+  --color-inverse: var(--inverse);
+  --color-inverse-ink: var(--inverse-ink);
+  --color-inverse-accent: var(--inverse-accent);
+  --color-inverse-accent-ink: var(--inverse-accent-ink);
+  --color-raised: var(--raised);
+  --color-raised-ink: var(--raised-ink);
+  --color-pill: var(--pill);
+  --color-pill-ink: var(--pill-ink);
   --color-danger: #c01a27;
-  --color-line: #ddd5d2;
-  --color-field: #857b7e;
-  --color-selected: #f6ebe6;
+  --color-danger-text: var(--danger-text);
+  --color-line: var(--line);
+  --color-selected: var(--selected);
   --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
   --font-display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
   --ease-glide: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Renk olarak tanıtılan değişkenler canlandırılabilir: film değişince bütün arayüz aynı anda yeni renge geçer. */
+/* Variables registered as colours can be animated: when the movie changes, the whole interface moves to the new
+   colours together. */
 @property --bg { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
 @property --ink { syntax: '<color>'; inherits: true; initial-value: #1c0a12; }
 @property --accent { syntax: '<color>'; inherits: true; initial-value: #c01a27; }
 @property --accent-ink { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
 
 @layer base {
+  /* color-scheme is the single switch of the appearance: light-dark() below follows it, and so do native controls. */
+  html { color-scheme: light dark; }
+  html[data-appearance='light'] { color-scheme: light; }
+  html[data-appearance='dark'] { color-scheme: dark; }
+
+  /* utils/theme.ts puts both palettes on the element: the page's own on html, a movie's on its tile. */
+  html, .palette {
+    --bg: light-dark(var(--light-bg), var(--dark-bg));
+    --ink: light-dark(var(--light-ink), var(--dark-ink));
+    --accent: light-dark(var(--light-accent), var(--dark-accent));
+    --accent-ink: light-dark(var(--light-accent-ink), var(--dark-accent-ink));
+    --inverse: light-dark(var(--light-inverse), var(--dark-inverse));
+    --inverse-ink: light-dark(var(--light-inverse-ink), var(--dark-inverse-ink));
+    --inverse-accent: light-dark(var(--light-inverse-accent), var(--dark-inverse-accent));
+    --inverse-accent-ink: light-dark(var(--light-inverse-accent-ink), var(--dark-inverse-accent-ink));
+  }
+
   :root {
-    /* Sağ kenara yaslanan afiş ekran boyunda durur; 2:3 oranı kırpılmadan sığar. */
+    /* Neutrals that stay the same on every page, whatever the colours of the movie. */
+    --raised: light-dark(#ffffff, #2e1620);
+    --raised-ink: light-dark(#1c0a12, #ffeadb);
+    --line: light-dark(#ddd5d2, #4a2833);
+    --selected: light-dark(#f6ebe6, #3a1a26);
+    --danger-text: light-dark(#c01a27, #ff9d92);
+    --band: light-dark(#1c0a12, #4d0e1d);
+    --pill: light-dark(#1c0a12, #ffeadb);
+    --pill-ink: light-dark(#ffeadb, #1c0a12);
+
+    /* The poster on the right edge is as tall as the screen; its 2:3 shape fits without cropping. */
     --poster-w: min(66.667svh, 44vw);
     --gutter: clamp(16px, 4vw, 56px);
     --nav-h: 92px;
@@ -43,7 +75,7 @@
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.5;
-    /* Kullanıcının yazdığı boşluksuz uzun metin ızgara ve esnek kutuları genişletmesin. */
+    /* Long text without spaces, written by users, must not widen grids and flex boxes. */
     overflow-wrap: anywhere;
   }
 
@@ -56,20 +88,28 @@
 }
 
 @layer components {
+  /* Heading area of the pages that do not belong to a movie. */
+  .band {
+    --bg: var(--band);
+    --ink: #ffeadb;
+    background: var(--bg);
+    color: var(--ink);
+  }
+
   .display {
     font-family: var(--font-display);
     font-weight: 900;
     letter-spacing: -0.01em;
   }
 
-  /* Ölçü utils/format.ts içindeki titleFit ile gelir; kapsayıcı .title-box genişliği belirler. */
+  /* Sized by titleFit in utils/format.ts; the surrounding .title-box sets the width. */
   .title-box { container-type: inline-size; }
   .poster-title {
     font-family: var(--font-display);
     font-weight: 900;
     line-height: 0.84;
     letter-spacing: -0.02em;
-    /* Son satırdaki g, y, ş kuyrukları alttaki metne değmesin. */
+    /* Keeps the descenders of the last line away from the text below. */
     padding-bottom: 0.1em;
     text-wrap: balance;
     overflow-wrap: anywhere;
@@ -92,6 +132,8 @@
     border: 2px solid transparent;
     font-weight: 700;
     text-align: center;
+    /* Wraps between words, but never lets a flex row squeeze a label letter by letter. */
+    overflow-wrap: break-word;
   }
   .btn-sm { min-height: 44px; padding: 0 18px; border-radius: 22px; }
   .btn-accent { background: var(--accent); color: var(--accent-ink); }
@@ -104,7 +146,7 @@
     display: inline-flex;
     align-items: center;
     flex: none;
-    /* Uzun bir tür adı dar ekranda sayfayı genişletmesin, kendi içinde satır atlasın. */
+    /* A long genre name wraps inside the chip instead of widening the page on a narrow screen. */
     max-width: 100%;
     overflow-wrap: anywhere;
     min-height: 44px;
@@ -120,15 +162,16 @@
     width: 100%;
     min-height: 48px;
     padding: 10px 14px;
-    border: 1.5px solid var(--color-field);
+    /* White by day; by night a deeper tone of whatever colour the form stands on. */
+    border: 1.5px solid light-dark(#857b7e, color-mix(in oklab, var(--ink) 50%, var(--bg)));
     border-radius: 10px;
-    background: #fff;
-    color: #1c0a12;
+    background: light-dark(#ffffff, var(--inverse));
+    color: light-dark(#1c0a12, var(--ink));
   }
-  .field[aria-invalid='true'] { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+  .field[aria-invalid='true'] { border-color: var(--danger-text); box-shadow: 0 0 0 1px var(--danger-text); }
 
   .table { overflow-wrap: break-word; width: 100%; border-collapse: separate; border-spacing: 0; }
-  .table th, .table td { padding: 10px 12px; border-bottom: 1px solid var(--color-line); text-align: left; }
+  .table th, .table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
   .table thead th { padding-block: 8px; font-weight: 600; }
 
   .rail { scrollbar-width: none; overflow-x: auto; }

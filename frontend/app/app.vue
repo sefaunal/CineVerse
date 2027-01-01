@@ -9,7 +9,8 @@ useHead({
     rel: 'preload' as const, as: 'font' as const, type: 'font/woff2' as const, crossorigin: '' as const, href,
   })),
 })
-useSeoMeta({ ogSiteName: 'CineVerse', ogLocale: 'tr_TR', ogType: 'website', twitterCard: 'summary_large_image' })
+useSeoMeta({ ogSiteName: 'CineVerse', ogType: 'website', twitterCard: 'summary_large_image' })
+useDocument()
 usePageTheme(null)
 </script>
 
@@ -20,5 +21,6 @@ usePageTheme(null)
       <NuxtPage />
     </NuxtLayout>
     <SearchDialog />
+    <PreferencesDialog />
   </div>
 </template>

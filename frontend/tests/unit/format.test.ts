@@ -2,37 +2,36 @@ import { describe, expect, it } from 'vitest'
 import { formatCount, formatDate, formatDay, formatRating, initialOf, names, searchKey, titleFit, yearOf } from '../../app/utils/format'
 
 describe('numbers and dates', () => {
-  it('formats the Turkish way', () => {
-    expect(formatRating(8)).toBe('8,0')
-    expect(formatRating(8.25)).toMatch(/^8,[23]$/)
-    expect(formatRating(10)).toBe('10,0')
-    expect(formatCount(1234567)).toBe('1.234.567')
+  it('follow the language', () => {
+    expect([formatRating(8, 'en'), formatRating(8, 'tr')]).toEqual(['8.0', '8,0'])
+    expect([formatCount(1234567, 'en'), formatCount(1234567, 'tr')]).toEqual(['1,234,567', '1.234.567'])
+    expect([formatDay('2024-03-01', 'en'), formatDay('2024-03-01', 'tr')]).toEqual(['March 1, 2024', '1 Mart 2024'])
+    expect(formatDate('2024-02-29T12:00:00Z', 'tr')).toBe('29 Şubat 2024')
   })
 
-  it('shows calendar days as they are, in every time zone', () => {
-    expect(formatDay('2024-03-01')).toBe('1 Mart 2024')
-    expect(formatDay('1999-12-31')).toBe('31 Aralık 1999')
+  it('show calendar days as they are, in every time zone', () => {
+    expect(formatDay('1999-12-31', 'en')).toBe('December 31, 1999')
     expect(yearOf('1999-12-31')).toBe('1999')
   })
 
-  it('shows instants in Istanbul time', () => {
-    expect(formatDate('2024-02-29T20:59:59Z')).toBe('29 Şubat 2024')
-    expect(formatDate('2024-02-29T21:00:00Z')).toBe('1 Mart 2024')
+  it('show instants in one fixed time zone', () => {
+    expect(formatDate('2024-02-29T20:59:59Z', 'en')).toBe('February 29, 2024')
+    expect(formatDate('2024-02-29T21:00:00Z', 'en')).toBe('March 1, 2024')
   })
 })
 
 describe('text', () => {
   it('joins names', () => {
     expect(names([])).toBe('')
-    expect(names([{ name: 'Dram' }, { name: 'Komedi' }])).toBe('Dram, Komedi')
+    expect(names([{ name: 'Drama' }, { name: 'Comedy' }])).toBe('Drama, Comedy')
   })
 
-  it('takes a Turkish initial and keeps surrogate pairs whole', () => {
-    expect(initialOf('ipek')).toBe('İ')
-    expect(initialOf('ışık')).toBe('I')
-    expect(initialOf('  şule')).toBe('Ş')
-    expect(initialOf('😀 x')).toBe('😀')
-    expect(initialOf('   ')).toBe('?')
+  it('takes the initial of the language and keeps surrogate pairs whole', () => {
+    expect([initialOf('ipek', 'tr'), initialOf('ipek', 'en')]).toEqual(['İ', 'I'])
+    expect(initialOf('ışık', 'tr')).toBe('I')
+    expect(initialOf('  şule', 'tr')).toBe('Ş')
+    expect(initialOf('😀 x', 'en')).toBe('😀')
+    expect(initialOf('   ', 'en')).toBe('?')
   })
 
   it('treats all four Turkish i letters alike when searching', () => {

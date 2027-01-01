@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import type { MovieCard } from '#shared/types/api'
-import { messageOf } from '~/utils/apiError'
-import { NIGHT } from '~/utils/theme'
+import { STAGE } from '~/utils/theme'
 
 const RAIL_SIZE = 20
 
 definePageMeta({ layout: 'stage' })
 
 const api = useApi()
-// Filmden geri dönünce aynı film ve aynı tür seçili kalsın.
+const { t, locale } = useI18n()
+const messageOf = useErrorMessage()
+// Coming back from a movie, the same movie and genre are still selected.
 const genreId = useState<string | null>('stage-genre', () => null)
 const selectedId = useState<string | null>('stage-movie', () => null)
 const picked = useState<MovieCard | null>('stage-picked', () => null)
-const status = ref('')
+const genreEmpty = ref(false)
+const failure = ref('')
+const status = computed(() => failure.value || (genreEmpty.value ? t('home.genreEmpty') : ''))
+watch(locale, () => { failure.value = '' })
 
 const load = (genre: string | null) => api.movies.list({ size: RAIL_SIZE, genreId: genre ?? undefined })
 const { data } = await usePageData('home', async () => {
@@ -26,23 +30,24 @@ const rail = computed(() => {
 })
 const movie = computed(() => rail.value.find(item => item.id === selectedId.value) ?? rail.value[0])
 
-usePageTheme(() => movie.value?.theme, NIGHT)
+usePageTheme(() => movie.value?.theme, STAGE)
 useHead({ title: 'CineVerse', titleTemplate: null })
 useSeoMeta({
-  description: 'Filmleri kendi renkleriyle keşfet, oyuncularına bak, yorumunu paylaş.',
+  description: () => t('app.tagline'),
   ogTitle: 'CineVerse',
-  ogDescription: 'Filmleri kendi renkleriyle keşfet, oyuncularına bak, yorumunu paylaş.',
+  ogDescription: () => t('app.tagline'),
   ogImage: useAbsoluteUrl(() => movie.value?.posterUrl),
 })
 
 let latest = 0
 async function attempt(action: () => Promise<void>) {
-  status.value = ''
+  failure.value = ''
+  genreEmpty.value = false
   try {
     await action()
   }
   catch (error) {
-    status.value = messageOf(error)
+    failure.value = messageOf(error)
   }
 }
 
@@ -54,13 +59,13 @@ async function showGenre(id: string | null, keep: MovieCard | null = null) {
     return
   }
   if (!items.length && !keep) {
-    status.value = 'Bu türde henüz film yok.'
+    genreEmpty.value = true
     return
   }
   data.value.movies = items
   genreId.value = id
   picked.value = keep
-  // Liste beklenirken rafta gezinildiyse o seçim korunur.
+  // Keeps a selection made on the rail while the list was loading.
   const movedTo = selectedId.value !== selectedBefore && items.find(item => item.id === selectedId.value)
   selectedId.value = (keep ?? (movedTo || items[0]))?.id ?? null
 }
@@ -88,7 +93,7 @@ const chooseRandom = () => attempt(async () => {
         @select="selectedId = $event" @genre="chooseGenre" @random="chooseRandom"
       />
       <div class="md:hidden">
-        <h1 class="sr-only">Filmler</h1>
+        <h1 class="sr-only">{{ t('home.heading') }}</h1>
         <HomeCards :movies="rail" :selected-id="movie.id" @select="selectedId = $event" @random="chooseRandom" />
       </div>
     </template>

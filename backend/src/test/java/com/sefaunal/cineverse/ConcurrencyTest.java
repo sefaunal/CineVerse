@@ -38,9 +38,9 @@ class ConcurrencyTest extends ApiTest {
         ApiClient deleter = secondSession();
         admin.csrfToken();
         for (int round = 0; round < ROUNDS; round++) {
-            String genreId = genre("Tür " + round);
-            String languageId = language("Dil " + round);
-            String actorId = actor("Oyuncu " + round);
+            String genreId = genre("Genre " + round);
+            String languageId = language("Language " + round);
+            String actorId = actor("Actor " + round);
             String victim = Map.of("actors", actorId, "genres", genreId, "languages", languageId).get(kind);
             Map<String, Object> data = with(movieData("Film " + round, genreId, languageId), "actorIds", List.of(actorId));
             long delay = round * STEP_MICROS;
@@ -62,12 +62,12 @@ class ConcurrencyTest extends ApiTest {
     void updatingAMovieWhileItsNewPartsAreDeletedLeavesNoDanglingReference(String kind) throws Exception {
         ApiClient deleter = secondSession();
         admin.csrfToken();
-        Map<String, Object> original = movieData("Film", genre("Dram"), language("Türkçe"));
+        Map<String, Object> original = movieData("Film", genre("Drama"), language("English"));
         String movieId = createMovie(original).path("id").asString();
         for (int round = 0; round < ROUNDS; round++) {
-            String genreId = genre("Tür " + round);
-            String languageId = language("Dil " + round);
-            String actorId = actor("Oyuncu " + round);
+            String genreId = genre("Genre " + round);
+            String languageId = language("Language " + round);
+            String actorId = actor("Actor " + round);
             String victim = Map.of("actors", actorId, "genres", genreId, "languages", languageId).get(kind);
             Map<String, Object> data = with(movieData("Film", genreId, languageId), "actorIds", List.of(actorId));
             long delay = round * STEP_MICROS;
@@ -108,8 +108,8 @@ class ConcurrencyTest extends ApiTest {
     void deletingAMovieDuringAPosterUpdateLeavesNoFile() throws Exception {
         ApiClient deleter = secondSession();
         admin.csrfToken();
-        String genreId = genre("Dram");
-        String languageId = language("Türkçe");
+        String genreId = genre("Drama");
+        String languageId = language("English");
         for (int round = 0; round < 2 * ROUNDS; round++) {
             Map<String, Object> data = movieData("Film", genreId, languageId);
             String id = createMovie(data).path("id").asString();

@@ -1,6 +1,6 @@
-const PREFIX = 'yorum-taslagi:'
+const PREFIX = 'comment-draft:'
 
-/** Depolama kapalı ya da dolu olabilir (ör. gizli pencere); taslak saklanamazsa yazmak yine de mümkün olmalı. */
+/** Storage may be off or full, for example in a private window; writing must still work without a saved draft. */
 function attempt<T>(action: () => T): T | undefined {
   try {
     return action()

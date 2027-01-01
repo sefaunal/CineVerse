@@ -15,8 +15,8 @@ import java.io.IOException;
 import java.util.Optional;
 
 /**
- * Her istekte kullanıcının güncel durumunu okur: engellenen ya da kapatılan hesabın ve parolası başka yerde
- * değişen kullanıcının oturumu hemen düşer, rol değişikliği yeniden giriş beklemeden geçerli olur.
+ * Reads the current state of the user on every request: the session of a banned or closed account, or of one whose
+ * password was changed elsewhere, ends at once, and a new role applies without logging in again.
  */
 class CurrentUserFilter extends OncePerRequestFilter {
 

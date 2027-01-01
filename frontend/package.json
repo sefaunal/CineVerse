@@ -19,6 +19,7 @@
   "dependencies": {
     "@fontsource-variable/big-shoulders-display": "6.0.2",
     "@fontsource-variable/instrument-sans": "6.0.1",
+    "@nuxtjs/i18n": "10.8.0",
     "nuxt": "4.7.1",
     "vue": "3.5.49"
   },

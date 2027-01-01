@@ -24,13 +24,13 @@ class AdminUserController {
         this.users = users;
     }
 
-    record RoleChange(@NotNull(message = "Rol zorunlu.") Role role) {
+    record RoleChange(@NotNull(message = "{validation.role.required}") Role role) {
     }
 
-    record StatusChange(@NotNull(message = "Durum zorunlu.") AssignableStatus status) {
+    record StatusChange(@NotNull(message = "{validation.status.required}") AssignableStatus status) {
     }
 
-    /** Hesabı yalnızca sahibi kapatabilir; yönetici DEACTIVATED atayamaz. */
+    /** Only the owner can close an account; administrators cannot assign DEACTIVATED. */
     enum AssignableStatus {
         ACTIVE, BANNED
     }

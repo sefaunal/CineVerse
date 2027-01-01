@@ -106,13 +106,13 @@ class ThumbnailTest extends ApiTest {
     @Test
     void bothFilesFollowTheMovie() {
         byte[] large = Images.encode(Images.quarters(1000, 1500), "jpg");
-        Map<String, Object> data = movieData("Film", genre("Dram"), language("Türkçe"));
+        Map<String, Object> data = movieData("Film", genre("Drama"), language("English"));
         JsonNode first = admin.post("/admin/movies", Multipart.data(data).withImage(large)).expect(201).json();
         String id = first.path("id").asString();
         assertFiles(first, "posterUrl", "posterThumbUrl");
         assertThat(anonymous.get("/movies").items().getFirst().path("posterThumbUrl")).isEqualTo(first.path("posterThumbUrl"));
 
-        JsonNode renamed = admin.put("/admin/movies/" + id, Multipart.data(with(data, "title", "Yeni"))).expect(200).json();
+        JsonNode renamed = admin.put("/admin/movies/" + id, Multipart.data(with(data, "title", "New"))).expect(200).json();
         assertThat(renamed.path("posterThumbUrl")).isEqualTo(first.path("posterThumbUrl"));
         assertFiles(first, "posterUrl", "posterThumbUrl");
 
@@ -121,9 +121,9 @@ class ThumbnailTest extends ApiTest {
         assertFiles(replaced, "posterUrl", "posterThumbUrl");
         anonymous.get(first.path("posterThumbUrl").asString()).expect(404);
 
-        createMovie(with(data, "title", "Dolu"));
+        createMovie(with(data, "title", "Taken"));
         int files = app.imageFiles().size();
-        admin.put("/admin/movies/" + id, Multipart.data(with(data, "title", "Dolu")).withImage(large)).problem(409);
+        admin.put("/admin/movies/" + id, Multipart.data(with(data, "title", "Taken")).withImage(large)).problem(409);
         assertThat(app.imageFiles()).as("a refused update leaves nothing behind").hasSize(files);
 
         admin.delete("/admin/movies/" + id).expect(204);
@@ -136,7 +136,7 @@ class ThumbnailTest extends ApiTest {
         byte[] large = Images.encode(Images.quarters(1000, 1250), "png");
         JsonNode first = actorWith(large);
         String path = "/admin/actors/" + first.path("id").asString();
-        JsonNode renamed = admin.put(path, Multipart.data(with(ACTOR, "name", "Can"))).expect(200).json();
+        JsonNode renamed = admin.put(path, Multipart.data(with(ACTOR, "name", "Ben"))).expect(200).json();
         assertThat(renamed.path("photoThumbUrl")).isEqualTo(first.path("photoThumbUrl"));
 
         JsonNode replaced = admin.put(path, Multipart.data(ACTOR).withImage(Images.png(TEAL))).expect(200).json();

@@ -35,42 +35,42 @@ class PasswordAttemptLimitTest extends ApiTest {
 
     @Test
     void theEleventhAttemptIsRefusedEvenWithTheRightPassword() {
-        register("ayse");
+        register("alice");
         String ip = ApiClient.nextIp();
-        fail(ip, "ayse", 10);
+        fail(ip, "alice", 10);
 
-        assertLimited(new ApiClient(app, ip).login("ayse", WRONG));
+        assertLimited(new ApiClient(app, ip).login("alice", WRONG));
         ApiClient client = new ApiClient(app, ip);
-        assertLimited(client.login("ayse", PASSWORD));
+        assertLimited(client.login("alice", PASSWORD));
         assertThat(client.isLoggedIn()).isFalse();
     }
 
     @Test
     void theOwnerCanStillLogInFromAnotherAddress() {
-        register("ayse");
+        register("alice");
         String attacker = ApiClient.nextIp();
-        fail(attacker, "ayse", 10);
-        assertLimited(new ApiClient(app, attacker).login("ayse", WRONG));
+        fail(attacker, "alice", 10);
+        assertLimited(new ApiClient(app, attacker).login("alice", WRONG));
 
-        new ApiClient(app, ApiClient.nextIp()).login("ayse", PASSWORD).expect(200);
-        assertLimited(new ApiClient(app, attacker).login("ayse", PASSWORD));
+        new ApiClient(app, ApiClient.nextIp()).login("alice", PASSWORD).expect(200);
+        assertLimited(new ApiClient(app, attacker).login("alice", PASSWORD));
     }
 
     @Test
     void otherUsersBehindTheSameAddressAreNotAffected() {
-        register("ayse");
-        register("mehmet");
+        register("alice");
+        register("martin");
         String ip = ApiClient.nextIp();
-        fail(ip, "ayse", 10);
-        new ApiClient(app, ip).login("mehmet", PASSWORD).expect(200);
+        fail(ip, "alice", 10);
+        new ApiClient(app, ip).login("martin", PASSWORD).expect(200);
     }
 
     @Test
     void unknownAndBannedAccountsAreCountedTheSameWay() {
-        register("ayse");
+        register("alice");
         setStatus(register("banned"), "BANNED").expect(200);
         List<JsonNode> answers = new ArrayList<>();
-        for (String username : List.of("ayse", "nobody", "banned")) {
+        for (String username : List.of("alice", "nobody", "banned")) {
             String ip = ApiClient.nextIp();
             fail(ip, username, 10);
             answers.add(assertLimited(new ApiClient(app, ip).login(username, PASSWORD)));
@@ -82,34 +82,34 @@ class PasswordAttemptLimitTest extends ApiTest {
 
     @Test
     void aSuccessfulLoginResetsTheCounter() {
-        register("ayse");
+        register("alice");
         String ip = ApiClient.nextIp();
         for (int round = 0; round < 2; round++) {
-            fail(ip, "ayse", 9);
-            new ApiClient(app, ip).login("ayse", PASSWORD).expect(200);
+            fail(ip, "alice", 9);
+            new ApiClient(app, ip).login("alice", PASSWORD).expect(200);
         }
-        fail(ip, "ayse", 10);
-        assertLimited(new ApiClient(app, ip).login("ayse", PASSWORD));
+        fail(ip, "alice", 10);
+        assertLimited(new ApiClient(app, ip).login("alice", PASSWORD));
     }
 
     @Test
     void spellingTheNameDifferentlyGivesNoExtraAttempts() {
-        register("ayse");
-        boolean caseIgnoredAtLogin = newClient().login("AYSE", PASSWORD).status() == 200;
+        register("alice");
+        boolean caseIgnoredAtLogin = newClient().login("ALICE", PASSWORD).status() == 200;
         String ip = ApiClient.nextIp();
-        fail(ip, "ayse", 10);
+        fail(ip, "alice", 10);
         // Either the other spelling is not a way into the account at all, or it shares the counter.
-        assertThat(new ApiClient(app, ip).login("AYSE", PASSWORD).status()).isEqualTo(caseIgnoredAtLogin ? 429 : 401);
+        assertThat(new ApiClient(app, ip).login("ALICE", PASSWORD).status()).isEqualTo(caseIgnoredAtLogin ? 429 : 401);
     }
 
     @Test
     void parallelGuessesDoNotSlipThrough() throws Exception {
-        register("ayse");
+        register("alice");
         String ip = ApiClient.nextIp();
         List<Callable<Response>> guesses = range(30).stream().map(i -> {
             ApiClient client = new ApiClient(app, ip);
             client.csrfToken();
-            return (Callable<Response>) () -> client.login("ayse", WRONG);
+            return (Callable<Response>) () -> client.login("alice", WRONG);
         }).toList();
 
         List<Response> responses = concurrently(guesses);
@@ -126,42 +126,42 @@ class PasswordAttemptLimitTest extends ApiTest {
 
     @Test
     void addressesOfOneIpv6NetworkShareTheCounter() {
-        register("ayse");
+        register("alice");
         String network = freshNetwork();
         for (int i = 0; i < 9; i++) {
-            fail(network + ":" + Integer.toHexString(i * 4099) + "::" + i, "ayse", 1);
+            fail(network + ":" + Integer.toHexString(i * 4099) + "::" + i, "alice", 1);
         }
-        fail(network.toUpperCase() + ":0:0:0:abcd", "ayse", 1);
+        fail(network.toUpperCase() + ":0:0:0:abcd", "alice", 1);
 
-        assertLimited(new ApiClient(app, network + ":ffff:ffff:ffff:ffff").login("ayse", PASSWORD));
+        assertLimited(new ApiClient(app, network + ":ffff:ffff:ffff:ffff").login("alice", PASSWORD));
     }
 
     @Test
     void anotherIpv6NetworkHasItsOwnCounter() {
-        register("ayse");
+        register("alice");
         // Same first 48 bits, different /64.
         String prefix = "2001:db8:" + Integer.toHexString(Integer.parseInt(ApiClient.nextIp().split("\\.")[3]) + 0x1000);
-        fail(prefix + ":1::1", "ayse", 10);
-        assertLimited(new ApiClient(app, prefix + ":1::2").login("ayse", PASSWORD));
-        new ApiClient(app, prefix + ":2::1").login("ayse", PASSWORD).expect(200);
+        fail(prefix + ":1::1", "alice", 10);
+        assertLimited(new ApiClient(app, prefix + ":1::2").login("alice", PASSWORD));
+        new ApiClient(app, prefix + ":2::1").login("alice", PASSWORD).expect(200);
     }
 
     @Test
     void mappedIpv4AddressesCountAsIpv4() {
-        register("ayse");
+        register("alice");
         String ip = ApiClient.nextIp();
-        fail("::ffff:" + ip, "ayse", 5);
-        fail(ip, "ayse", 5);
-        assertLimited(new ApiClient(app, ip).login("ayse", PASSWORD));
-        assertLimited(new ApiClient(app, "::ffff:" + ip).login("ayse", PASSWORD));
+        fail("::ffff:" + ip, "alice", 5);
+        fail(ip, "alice", 5);
+        assertLimited(new ApiClient(app, ip).login("alice", PASSWORD));
+        assertLimited(new ApiClient(app, "::ffff:" + ip).login("alice", PASSWORD));
         // All mapped addresses lie in one /64, but they are not one visitor.
-        new ApiClient(app, "::ffff:" + ApiClient.nextIp()).login("ayse", PASSWORD).expect(200);
+        new ApiClient(app, "::ffff:" + ApiClient.nextIp()).login("alice", PASSWORD).expect(200);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"/me", "/me/password", "/me/deactivate"})
     void passwordChecksOfTheAccountAreLimited(String path) {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         for (int i = 0; i < 10; i++) {
             check(user.client(), path, WRONG).problem(400);
         }
@@ -169,15 +169,15 @@ class PasswordAttemptLimitTest extends ApiTest {
         assertLimited(check(user.client(), path, PASSWORD));
         // Nothing was changed and the session itself goes on.
         assertThat(user.client().isLoggedIn()).isTrue();
-        newClient().login("ayse", PASSWORD).expect(200);
+        newClient().login("alice", PASSWORD).expect(200);
     }
 
     @Test
     void accountChecksAreCountedPerUserAcrossEndpointsAndAddresses() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         ApiClient elsewhere = newClient();
-        elsewhere.login("ayse", PASSWORD).expect(200);
-        ApiClient other = loggedIn("mehmet").client();
+        elsewhere.login("alice", PASSWORD).expect(200);
+        ApiClient other = loggedIn("martin").client();
         for (int i = 0; i < 10; i++) {
             check(i % 2 == 0 ? user.client() : elsewhere, List.of("/me", "/me/password", "/me/deactivate").get(i % 3), WRONG)
                     .problem(400);
@@ -189,7 +189,7 @@ class PasswordAttemptLimitTest extends ApiTest {
 
     private static Response check(ApiClient client, String path, String password) {
         return switch (path) {
-            case "/me" -> client.put(path, map("firstName", "Yeni", "lastName", "Ad", "email", "new@example.com",
+            case "/me" -> client.put(path, map("firstName", "New", "lastName", "Name", "email", "new@example.com",
                     "password", password));
             case "/me/password" -> client.put(path, map("currentPassword", password, "newPassword", "Another-Pass-1"));
             default -> client.post(path, map("password", password));

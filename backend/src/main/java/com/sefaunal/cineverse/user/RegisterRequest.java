@@ -8,16 +8,16 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record RegisterRequest(
-        @NotBlank(message = "Ad zorunlu.") @Size(max = 75, message = "Ad en çok 75 karakter olabilir.")
+        @NotBlank(message = "{validation.firstName.required}") @Size(max = 75, message = "{validation.maxLength}")
         String firstName,
-        @NotBlank(message = "Soyad zorunlu.") @Size(max = 75, message = "Soyad en çok 75 karakter olabilir.")
+        @NotBlank(message = "{validation.lastName.required}") @Size(max = 75, message = "{validation.maxLength}")
         String lastName,
-        @NotNull(message = "Kullanıcı adı zorunlu.")
+        @NotNull(message = "{validation.username.required}")
         @Pattern(regexp = "[A-Za-z0-9._-]{2,75}",
-                message = "Kullanıcı adı 2-75 karakter olmalı; yalnızca harf (Türkçe karaktersiz), rakam, nokta, tire ve alt çizgi içerebilir.")
+                message = "{validation.username.format}")
         String username,
-        @NotBlank(message = "E-posta zorunlu.") @Email(message = "Geçerli bir e-posta adresi girin.")
-        @Size(max = 75, message = "E-posta en çok 75 karakter olabilir.")
+        @NotBlank(message = "{validation.email.required}") @Email(message = "{validation.email.invalid}")
+        @Size(max = 75, message = "{validation.maxLength}")
         String email,
         @PasswordLength
         String password) {

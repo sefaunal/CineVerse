@@ -43,13 +43,13 @@ class AuthApiTest extends ApiTest {
     void registerReturnsTheUserWithoutLoggingIn() {
         Instant before = Instant.now().minusSeconds(5);
 
-        JsonNode me = anonymous.post("/auth/register", registration("ayse")).expect(201).json();
+        JsonNode me = anonymous.post("/auth/register", registration("alice")).expect(201).json();
 
         assertThat(me.path("id").asString()).isNotBlank();
-        assertThat(me.path("firstName").asString()).isEqualTo("Ayşe");
-        assertThat(me.path("lastName").asString()).isEqualTo("Yılmaz");
-        assertThat(me.path("username").asString()).isEqualTo("ayse");
-        assertThat(me.path("email").asString()).isEqualTo("ayse@example.com");
+        assertThat(me.path("firstName").asString()).isEqualTo("Alice");
+        assertThat(me.path("lastName").asString()).isEqualTo("Smith");
+        assertThat(me.path("username").asString()).isEqualTo("alice");
+        assertThat(me.path("email").asString()).isEqualTo("alice@example.com");
         assertThat(me.path("role").asString()).isEqualTo("USER");
         assertThat(me.has("avatarUrl")).isTrue();
         assertThat(me.path("avatarUrl").isNull()).isTrue();
@@ -61,9 +61,9 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void passwordIsStoredOnlyAsBcryptHash() {
-        register("ayse");
+        register("alice");
 
-        List<Document> stored = storedDocumentsContaining("ayse@example.com");
+        List<Document> stored = storedDocumentsContaining("alice@example.com");
 
         assertThat(stored).hasSize(1);
         assertThat(stored.getFirst().toJson()).doesNotContain(PASSWORD).containsPattern("\\$2[aby]\\$\\d\\d\\$");
@@ -74,9 +74,9 @@ class AuthApiTest extends ApiTest {
             "firstName,0", "firstName,76", "lastName,0", "lastName,76",
             "username,1", "username,76", "password,7", "password,73"})
     void registerRejectsTextOutsideTheLengthLimits(String field, int length) {
-        anonymous.post("/auth/register", with(registration("ayse"), field, "a".repeat(length)))
+        anonymous.post("/auth/register", with(registration("alice"), field, "a".repeat(length)))
                 .fieldErrors(400, field);
-        assertThat(storedDocumentsContaining("ayse@example.com")).isEmpty();
+        assertThat(storedDocumentsContaining("alice@example.com")).isEmpty();
     }
 
     @ParameterizedTest
@@ -84,7 +84,7 @@ class AuthApiTest extends ApiTest {
             "firstName,1", "firstName,75", "lastName,1", "lastName,75",
             "username,2", "username,75", "password,8", "password,72"})
     void registerAcceptsTextAtTheLengthLimits(String field, int length) {
-        Map<String, Object> request = with(registration("ayse"), field, "a".repeat(length));
+        Map<String, Object> request = with(registration("alice"), field, "a".repeat(length));
         anonymous.post("/auth/register", request).expect(201);
         anonymous.login((String) request.get("username"), (String) request.get("password")).expect(200);
     }
@@ -92,58 +92,58 @@ class AuthApiTest extends ApiTest {
     @ParameterizedTest
     @ValueSource(strings = {"firstName", "lastName", "username", "email", "password"})
     void registerRequiresEveryField(String field) {
-        Map<String, Object> request = registration("ayse");
+        Map<String, Object> request = registration("alice");
         request.remove(field);
         anonymous.post("/auth/register", request).fieldErrors(400, field);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"has space", "ayşe", "a/b", "a<b>", "a$b", "a@b"})
+    @ValueSource(strings = {"has space", "josé", "a/b", "a<b>", "a$b", "a@b"})
     void registerRejectsUsernamesOutsideTheAllowedCharacters(String username) {
-        anonymous.post("/auth/register", with(registration("ayse"), "username", username)).fieldErrors(400, "username");
+        anonymous.post("/auth/register", with(registration("alice"), "username", username)).fieldErrors(400, "username");
     }
 
     @Test
     void registerAcceptsEveryAllowedUsernameCharacterClass() {
-        anonymous.post("/auth/register", with(registration("ayse"), "username", "Az09._-")).expect(201);
+        anonymous.post("/auth/register", with(registration("alice"), "username", "Az09._-")).expect(201);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "no-at-sign", "@example.com", "a@", "a b@example.com"})
     void registerRejectsInvalidEmail(String email) {
-        anonymous.post("/auth/register", with(registration("ayse"), "email", email)).fieldErrors(400, "email");
+        anonymous.post("/auth/register", with(registration("alice"), "email", email)).fieldErrors(400, "email");
     }
 
     @Test
     void emailIsLimitedTo75Characters() {
         String domain = "@" + "d".repeat(30) + ".example.com";
         String tooLong = "a".repeat(76 - domain.length()) + domain;
-        anonymous.post("/auth/register", with(registration("ayse"), "email", tooLong)).fieldErrors(400, "email");
-        anonymous.post("/auth/register", with(registration("ayse"), "email", tooLong.substring(1))).expect(201);
+        anonymous.post("/auth/register", with(registration("alice"), "email", tooLong)).fieldErrors(400, "email");
+        anonymous.post("/auth/register", with(registration("alice"), "email", tooLong.substring(1))).expect(201);
     }
 
     @Test
     void passwordLimitCountsBytesNotCharacters() {
-        // "ş" is two bytes; bcrypt would silently ignore everything after byte 72.
-        anonymous.post("/auth/register", with(registration("ayse"), "password", "ş".repeat(37)))
+        // "é" is two bytes; bcrypt would silently ignore everything after byte 72.
+        anonymous.post("/auth/register", with(registration("alice"), "password", "é".repeat(37)))
                 .fieldErrors(400, "password");
-        anonymous.post("/auth/register", with(registration("ayse"), "password", "ş".repeat(36))).expect(201);
-        anonymous.login("ayse", "ş".repeat(36)).expect(200);
+        anonymous.post("/auth/register", with(registration("alice"), "password", "é".repeat(36))).expect(201);
+        anonymous.login("alice", "é".repeat(36)).expect(200);
     }
 
     @Test
     void usernameIsUniqueIgnoringCase() {
-        register("ayse");
+        register("alice");
         Response response = anonymous.post("/auth/register",
-                with(registration("other"), "username", "AySe")).fieldErrors(409, "username");
+                with(registration("other"), "username", "AlIcE")).fieldErrors(409, "username");
         assertThat(response.json().path("errors").has("email")).isFalse();
     }
 
     @Test
     void emailIsUniqueIgnoringCase() {
-        register("ayse");
+        register("alice");
         Response response = anonymous.post("/auth/register",
-                with(registration("other"), "email", "AYSE@Example.com")).fieldErrors(409, "email");
+                with(registration("other"), "email", "ALICE@Example.com")).fieldErrors(409, "email");
         assertThat(response.json().path("errors").has("username")).isFalse();
     }
 
@@ -204,9 +204,9 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void loginReturnsTheUserAndOpensASession() {
-        TestUser user = register("ayse");
+        TestUser user = register("alice");
 
-        JsonNode me = user.client().login("ayse", PASSWORD).expect(200).json();
+        JsonNode me = user.client().login("alice", PASSWORD).expect(200).json();
 
         assertThat(me.path("id").asString()).isEqualTo(user.id());
         assertThat(me.path("role").asString()).isEqualTo("USER");
@@ -223,13 +223,13 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void everyFailedLoginLooksTheSame() {
-        register("ayse");
+        register("alice");
         setStatus(register("banned"), "BANNED").expect(200);
         TestUser closed = loggedIn("closed");
         closed.client().post("/me/deactivate", map("password", PASSWORD)).expect(204);
 
         Response unknown = newClient().login("nobody", PASSWORD).problem(401);
-        Response wrong = newClient().login("ayse", PASSWORD + "x").problem(401);
+        Response wrong = newClient().login("alice", PASSWORD + "x").problem(401);
         Response banned = newClient().login("banned", PASSWORD).problem(401);
         Response deactivated = newClient().login("closed", PASSWORD).problem(401);
 
@@ -241,15 +241,15 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void failedLoginDoesNotOpenASession() {
-        TestUser user = register("ayse");
-        user.client().login("ayse", "wrong-password").problem(401);
+        TestUser user = register("alice");
+        user.client().login("alice", "wrong-password").problem(401);
         assertThat(user.client().isLoggedIn()).isFalse();
     }
 
     @Test
     void loginWithAnOverlongPasswordIsAnOrdinaryFailure() {
-        register("ayse");
-        assertThat(anonymous.login("ayse", "x".repeat(5000)).status()).isIn(400, 401);
+        register("alice");
+        assertThat(anonymous.login("alice", "x".repeat(5000)).status()).isIn(400, 401);
     }
 
     @Test
@@ -262,20 +262,20 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void sessionCookieIsHttpOnlyAndSameSiteLax() {
-        register("ayse");
-        Response login = anonymous.login("ayse", PASSWORD).expect(200);
+        register("alice");
+        Response login = anonymous.login("alice", PASSWORD).expect(200);
         assertThat(login.setCookie(sessionCookieName(login)).toLowerCase())
                 .contains("httponly").contains("samesite=lax").doesNotContain("secure");
     }
 
     @Test
     void loginIssuesAFreshSessionId() {
-        register("ayse");
-        Response first = anonymous.login("ayse", PASSWORD).expect(200);
+        register("alice");
+        Response first = anonymous.login("alice", PASSWORD).expect(200);
         String cookie = sessionCookieName(first);
         String firstId = anonymous.cookie(cookie).orElseThrow().getValue();
 
-        anonymous.login("ayse", PASSWORD).expect(200);
+        anonymous.login("alice", PASSWORD).expect(200);
         assertThat(anonymous.cookie(cookie).orElseThrow().getValue()).isNotEqualTo(firstId);
 
         // The id known before the login must not have become an authenticated one.
@@ -286,12 +286,12 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void loginDoesNotAdoptASessionIdPlantedByAnAttacker() {
-        register("ayse");
-        Response probe = newClient().login("ayse", PASSWORD).expect(200);
+        register("alice");
+        Response probe = newClient().login("alice", PASSWORD).expect(200);
         String cookie = sessionCookieName(probe);
         ApiClient victim = newClient();
         victim.plantCookie(cookie, "0123456789ABCDEF0123456789ABCDEF");
-        victim.login("ayse", PASSWORD).expect(200);
+        victim.login("alice", PASSWORD).expect(200);
 
         ApiClient attacker = newClient();
         attacker.plantCookie(cookie, "0123456789ABCDEF0123456789ABCDEF");
@@ -302,8 +302,8 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void rememberMeSurvivesClosingTheBrowser() {
-        TestUser user = register("ayse");
-        Response login = user.client().login("ayse", PASSWORD, true).expect(200);
+        TestUser user = register("alice");
+        Response login = user.client().login("alice", PASSWORD, true).expect(200);
         assertThat(persistentCookie(login).toLowerCase()).contains("httponly");
 
         user.client().dropSessionCookies();
@@ -314,7 +314,7 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void withoutRememberMeClosingTheBrowserEndsTheLogin() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         assertThat(user.client().isLoggedIn()).isTrue();
         user.client().dropSessionCookies();
         assertThat(user.client().isLoggedIn()).isFalse();
@@ -322,8 +322,8 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void tamperedRememberMeCookieIsRejected() {
-        register("ayse");
-        String cookie = persistentCookie(anonymous.login("ayse", PASSWORD, true).expect(200));
+        register("alice");
+        String cookie = persistentCookie(anonymous.login("alice", PASSWORD, true).expect(200));
         String name = cookie.substring(0, cookie.indexOf('='));
         String value = cookie.substring(name.length() + 1, cookie.indexOf(';'));
         ApiClient forged = newClient();
@@ -335,8 +335,8 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void banEndsRememberMe() {
-        TestUser user = register("ayse");
-        user.client().login("ayse", PASSWORD, true).expect(200);
+        TestUser user = register("alice");
+        user.client().login("alice", PASSWORD, true).expect(200);
         setStatus(user, "BANNED").expect(200);
         user.client().dropSessionCookies();
 
@@ -349,8 +349,8 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void logoutEndsSessionAndRememberMe() {
-        TestUser user = register("ayse");
-        user.client().login("ayse", PASSWORD, true).expect(200);
+        TestUser user = register("alice");
+        user.client().login("alice", PASSWORD, true).expect(200);
 
         user.client().post("/auth/logout").expect(204);
 
@@ -359,8 +359,8 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void logoutInvalidatesTheSessionOnTheServer() {
-        register("ayse");
-        Response login = anonymous.login("ayse", PASSWORD).expect(200);
+        register("alice");
+        Response login = anonymous.login("alice", PASSWORD).expect(200);
         String cookie = sessionCookieName(login);
         String id = anonymous.cookie(cookie).orElseThrow().getValue();
         anonymous.post("/auth/logout").expect(204);
@@ -379,23 +379,23 @@ class AuthApiTest extends ApiTest {
 
     @Test
     void banEndsAnOpenSessionOnTheNextRequest() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         String movieId = createMovie("Film").path("id").asString();
-        user.client().post("/movies/" + movieId + "/comments", map("text", "önce")).expect(201);
+        user.client().post("/movies/" + movieId + "/comments", map("text", "before")).expect(201);
 
         setStatus(user, "BANNED").expect(200);
 
-        user.client().post("/movies/" + movieId + "/comments", map("text", "sonra")).problem(401);
+        user.client().post("/movies/" + movieId + "/comments", map("text", "after")).problem(401);
         assertThat(user.client().isLoggedIn()).isFalse();
         // The session was dropped, not merely suspended.
         setStatus(user, "ACTIVE").expect(200);
         assertThat(user.client().isLoggedIn()).isFalse();
-        user.client().login("ayse", PASSWORD).expect(200);
+        user.client().login("alice", PASSWORD).expect(200);
     }
 
     @Test
     void roleChangesApplyToAnOpenSession() {
-        TestUser user = loggedIn("ayse");
+        TestUser user = loggedIn("alice");
         user.client().get("/admin/users").problem(403);
 
         setRole(user, "ADMIN").expect(200);

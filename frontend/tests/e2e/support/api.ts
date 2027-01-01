@@ -5,13 +5,13 @@ import { CREAM, png, RED } from './png'
 
 const ROOT = '/api/v1'
 
-/** Başka testlerle ve önceki koşularla çakışmayan kısa bir sözcük. */
+/** A short word that collides neither with other tests nor with earlier runs. */
 export const unique = () => `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 interface FilePart { name: string, mimeType: string, buffer: Buffer }
-export const file = (buffer: Buffer, name = 'gorsel.png'): FilePart => ({ name, mimeType: 'image/png', buffer })
+export const file = (buffer: Buffer, name = 'image.png'): FilePart => ({ name, mimeType: 'image/png', buffer })
 
-/** Tarayıcının yaptığı gibi CSRF anahtarını çerezden okuyup başlıkta gönderir. */
+/** Reads the CSRF token from the cookie and sends it as a header, as the browser does. */
 export class Api {
   constructor(private readonly context: APIRequestContext) {}
 
@@ -49,9 +49,9 @@ export class Api {
   }
 }
 
-/** Yönetici hesabıyla kayıt ekler ve testin sonunda eklediklerini siler. */
+/** Adds records as the administrator and deletes them at the end of the test. */
 export class Catalog {
-  /** Silme yolları, ekleme sırasıyla. */
+  /** Paths to delete, in order of creation. */
   private readonly created: string[] = []
 
   constructor(readonly api: Api) {}
@@ -64,21 +64,21 @@ export class Catalog {
     return record
   }
 
-  genre = (name = `Tür ${unique()}`) => this.create<Term>('genres', { data: { name } })
-  language = (name = `Dil ${unique()}`) => this.create<Term>('languages', { data: { name } })
+  genre = (name = `Genre ${unique()}`) => this.create<Term>('genres', { data: { name } })
+  language = (name = `Language ${unique()}`) => this.create<Term>('languages', { data: { name } })
 
   private static form(data: unknown, image?: Buffer) {
     const json = { name: 'blob', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) }
     return { multipart: { data: json, ...(image && { image: file(image) }) } }
   }
 
-  actor = (name = `Oyuncu ${unique()}`, image?: Buffer) =>
+  actor = (name = `Actor ${unique()}`, image?: Buffer) =>
     this.create<Actor>('actors', Catalog.form({ name, gender: 'FEMALE' }, image))
 
   async movie(input: Partial<MovieInput> = {}, image = png(RED, CREAM)): Promise<MovieDetail> {
     return this.create<MovieDetail>('movies', Catalog.form({
       title: `Film ${unique()}`,
-      description: 'Kısa bir açıklama.',
+      description: 'A short description.',
       releaseDate: '2020-05-17',
       rating: 7.5,
       trailerUrl: null,
@@ -89,7 +89,7 @@ export class Catalog {
     }, image))
   }
 
-  /** Arayüzden eklenen kayıtlar da silinsin. */
+  /** Records added through the interface are deleted as well. */
   async adopt(kind: 'movies' | 'actors' | 'genres' | 'languages', name: string): Promise<void> {
     const found = kind === 'movies' || kind === 'actors'
       ? (await this.api.get<{ items: { id: string, name?: string, title?: string }[] }>(`/${kind}?q=${encodeURIComponent(name)}`)).items
@@ -100,13 +100,13 @@ export class Catalog {
     }
   }
 
-  /** Filmler önce silinir; kullanılan oyuncu, tür ve dil silinemez. */
+  /** Movies go first; an actor, genre or language in use cannot be deleted. */
   async cleanUp(): Promise<void> {
     const movies = this.created.filter(path => path.startsWith('/admin/movies/'))
     const rest = this.created.filter(path => !path.startsWith('/admin/movies/'))
     for (const path of [...movies, ...rest]) {
       const response = await this.api.send('DELETE', path)
-      // 404: testin kendisi silmiş.
+      // 404: the test deleted it itself.
       expect([204, 404], `DELETE ${path}`).toContain(response.status())
     }
   }

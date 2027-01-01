@@ -28,8 +28,8 @@ class IdentifierTest extends ApiTest {
 
     @BeforeEach
     void movieInUse() {
-        genreId = genre("Dram");
-        languageId = language("Türkçe");
+        genreId = genre("Drama");
+        languageId = language("English");
         actorId = actor("Ada");
         data = with(movieData("Film", genreId, languageId), "actorIds", List.of(actorId));
         movie = createMovie(data);
@@ -39,7 +39,7 @@ class IdentifierTest extends ApiTest {
     /** Other spellings of an existing id. */
     private static List<String> variants(String id) {
         assertThat(id).matches("[0-9a-f]{24}").isNotEqualTo(id.toUpperCase());
-        return List.of(id.toUpperCase(), id.substring(1), id + "0", "%20" + id, "x".repeat(24), "bozuk");
+        return List.of(id.toUpperCase(), id.substring(1), id + "0", "%20" + id, "x".repeat(24), "broken");
     }
 
     @Test
@@ -63,13 +63,13 @@ class IdentifierTest extends ApiTest {
     @Test
     void contentCannotBeChangedThroughAnotherSpelling() {
         for (String id : variants(movieId)) {
-            admin.put("/admin/movies/" + id, Multipart.data(with(data, "title", "Yeni"))).problem(404);
+            admin.put("/admin/movies/" + id, Multipart.data(with(data, "title", "New"))).problem(404);
             admin.delete("/admin/movies/" + id).problem(404);
         }
         variants(actorId).forEach(id -> admin.put("/admin/actors/" + id,
-                Multipart.data(map("name", "Yeni", "gender", "MALE"))).problem(404));
-        variants(genreId).forEach(id -> admin.put("/admin/genres/" + id, map("name", "Yeni")).problem(404));
-        variants(languageId).forEach(id -> admin.put("/admin/languages/" + id, map("name", "Yeni")).problem(404));
+                Multipart.data(map("name", "New", "gender", "MALE"))).problem(404));
+        variants(genreId).forEach(id -> admin.put("/admin/genres/" + id, map("name", "New")).problem(404));
+        variants(languageId).forEach(id -> admin.put("/admin/languages/" + id, map("name", "New")).problem(404));
         assertThat(anonymous.get("/movies/" + movieId).expect(200).json()).isEqualTo(movie);
     }
 
@@ -86,25 +86,25 @@ class IdentifierTest extends ApiTest {
 
     @Test
     void commentsCannotBeAddedOrDeletedThroughAnotherSpelling() {
-        TestUser user = loggedIn("ayse");
-        String commentId = user.client().post("/movies/" + movieId + "/comments", map("text", "asıl"))
+        TestUser user = loggedIn("alice");
+        String commentId = user.client().post("/movies/" + movieId + "/comments", map("text", "original"))
                 .expect(201).json().path("id").asString();
         variants(movieId).forEach(id ->
-                user.client().post("/movies/" + id + "/comments", map("text", "kayıp")).problem(404));
+                user.client().post("/movies/" + id + "/comments", map("text", "lost")).problem(404));
         for (String id : variants(commentId)) {
             user.client().delete("/comments/" + id).problem(404);
             admin.delete("/comments/" + id).problem(404);
         }
         assertThat(Response.strings(anonymous.get("/movies/" + movieId + "/comments").items(), "id"))
                 .containsExactly(commentId);
-        assertThat(storedDocumentsContaining("kayıp")).isEmpty();
+        assertThat(storedDocumentsContaining("lost")).isEmpty();
     }
 
     @Test
     void idsInsideTheBodyMustBeCanonical() {
         Map<String, String> ids = Map.of("genreIds", genreId, "languageIds", languageId, "actorIds", actorId);
         ids.forEach((field, id) -> variants(id).forEach(variant -> {
-            Map<String, Object> invalid = with(data, "title", "Yeni", field, List.of(variant));
+            Map<String, Object> invalid = with(data, "title", "New", field, List.of(variant));
             admin.post("/admin/movies", Multipart.data(invalid).withImage(Images.png(TEAL))).problem(400);
             admin.put("/admin/movies/" + movieId, Multipart.data(invalid)).problem(400);
         }));
