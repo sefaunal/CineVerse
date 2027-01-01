@@ -158,13 +158,13 @@ class UploadedImageTest extends ApiTest {
     @Test
     void ordinaryProgressiveJpegsAreAccepted() {
         byte[] jpeg = Jpegs.progressive(PICTURE);
-        assertThat(Jpegs.scanCount(jpeg)).isBetween(5, 20);
+        assertThat(Jpegs.scanCount(jpeg)).isBetween(5, 15);
         uploadPhoto(jpeg).expect(201);
     }
 
     @ParameterizedTest
-    @CsvSource({"51,0", "300,0", "60,1", "60,3"})
-    void jpegsWithMoreThan50ScansAreRejected(int scans, int fillBytes) {
+    @CsvSource({"21,0", "300,0", "25,1", "25,3"})
+    void jpegsWithMoreThan20ScansAreRejected(int scans, int fillBytes) {
         byte[] jpeg = Jpegs.withScans(Jpegs.progressive(PICTURE), scans, fillBytes);
         uploadPhoto(jpeg).problem(415);
         loggedIn("ayse").client().put("/me/avatar", Multipart.image(jpeg)).problem(415);
@@ -172,9 +172,9 @@ class UploadedImageTest extends ApiTest {
     }
 
     @Test
-    void fiftyScansAreStillAccepted() {
-        byte[] jpeg = Jpegs.withScans(Jpegs.progressive(PICTURE), 50, 0);
-        assertThat(Jpegs.scanCount(jpeg)).isEqualTo(50);
+    void twentyScansAreStillAccepted() {
+        byte[] jpeg = Jpegs.withScans(Jpegs.progressive(PICTURE), 20, 0);
+        assertThat(Jpegs.scanCount(jpeg)).isEqualTo(20);
         uploadPhoto(jpeg).expect(201);
     }
 

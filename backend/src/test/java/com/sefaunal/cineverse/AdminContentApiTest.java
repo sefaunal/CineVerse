@@ -241,8 +241,10 @@ class AdminContentApiTest extends ApiTest {
     void actorCanBeCreatedWithAndWithoutPhoto() {
         JsonNode plain = admin.post("/admin/actors", Multipart.data(map("name", "Ada", "gender", "FEMALE")))
                 .expect(201).json();
-        assertThat(plain.propertyNames()).containsExactlyInAnyOrder("id", "name", "gender", "photoUrl");
+        assertThat(plain.propertyNames()).containsExactlyInAnyOrder("id", "name", "gender", "photoUrl",
+                "photoThumbUrl");
         assertThat(plain.path("photoUrl").isNull()).isTrue();
+        assertThat(plain.path("photoThumbUrl").isNull()).isTrue();
 
         JsonNode withPhoto = admin.post("/admin/actors", Multipart.data(map("name", "Can", "gender", "MALE"))
                 .withImage(Images.jpeg(TEAL))).expect(201).json();

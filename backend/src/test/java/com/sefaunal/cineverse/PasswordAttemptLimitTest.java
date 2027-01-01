@@ -118,6 +118,46 @@ class PasswordAttemptLimitTest extends ApiTest {
         assertThat(responses).filteredOn(r -> r.status() == 401).hasSizeLessThanOrEqualTo(10);
     }
 
+    /** Two groups of a 2001:db8::/32 network no other test uses. */
+    private static String freshNetwork() {
+        String[] octets = ApiClient.nextIp().split("\\.");
+        return "2001:db8:%s:%s".formatted(octets[2], octets[3]);
+    }
+
+    @Test
+    void addressesOfOneIpv6NetworkShareTheCounter() {
+        register("ayse");
+        String network = freshNetwork();
+        for (int i = 0; i < 9; i++) {
+            fail(network + ":" + Integer.toHexString(i * 4099) + "::" + i, "ayse", 1);
+        }
+        fail(network.toUpperCase() + ":0:0:0:abcd", "ayse", 1);
+
+        assertLimited(new ApiClient(app, network + ":ffff:ffff:ffff:ffff").login("ayse", PASSWORD));
+    }
+
+    @Test
+    void anotherIpv6NetworkHasItsOwnCounter() {
+        register("ayse");
+        // Same first 48 bits, different /64.
+        String prefix = "2001:db8:" + Integer.toHexString(Integer.parseInt(ApiClient.nextIp().split("\\.")[3]) + 0x1000);
+        fail(prefix + ":1::1", "ayse", 10);
+        assertLimited(new ApiClient(app, prefix + ":1::2").login("ayse", PASSWORD));
+        new ApiClient(app, prefix + ":2::1").login("ayse", PASSWORD).expect(200);
+    }
+
+    @Test
+    void mappedIpv4AddressesCountAsIpv4() {
+        register("ayse");
+        String ip = ApiClient.nextIp();
+        fail("::ffff:" + ip, "ayse", 5);
+        fail(ip, "ayse", 5);
+        assertLimited(new ApiClient(app, ip).login("ayse", PASSWORD));
+        assertLimited(new ApiClient(app, "::ffff:" + ip).login("ayse", PASSWORD));
+        // All mapped addresses lie in one /64, but they are not one visitor.
+        new ApiClient(app, "::ffff:" + ApiClient.nextIp()).login("ayse", PASSWORD).expect(200);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/me", "/me/password", "/me/deactivate"})
     void passwordChecksOfTheAccountAreLimited(String path) {

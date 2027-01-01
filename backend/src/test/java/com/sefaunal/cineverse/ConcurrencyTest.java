@@ -13,6 +13,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,6 +23,7 @@ class ConcurrencyTest extends ApiTest {
     /** Large enough that decoding it leaves a real gap between checking the request and saving it. */
     private static final byte[] POSTER = Images.encode(Images.quarters(1200, 1800), "png");
     private static final int ROUNDS = 12;
+    private static final long STEP_MICROS = 10_000;
 
     private ApiClient secondSession() {
         ApiClient client = newClient();
@@ -41,7 +43,7 @@ class ConcurrencyTest extends ApiTest {
             String actorId = actor("Oyuncu " + round);
             String victim = Map.of("actors", actorId, "genres", genreId, "languages", languageId).get(kind);
             Map<String, Object> data = with(movieData("Film " + round, genreId, languageId), "actorIds", List.of(actorId));
-            long delay = round * 1500L;
+            long delay = round * STEP_MICROS;
 
             List<Response> responses = concurrently(List.of(
                     () -> admin.post("/admin/movies", Multipart.data(data).withImage(POSTER)),
@@ -68,7 +70,7 @@ class ConcurrencyTest extends ApiTest {
             String actorId = actor("Oyuncu " + round);
             String victim = Map.of("actors", actorId, "genres", genreId, "languages", languageId).get(kind);
             Map<String, Object> data = with(movieData("Film", genreId, languageId), "actorIds", List.of(actorId));
-            long delay = round * 1500L;
+            long delay = round * STEP_MICROS;
 
             List<Response> responses = concurrently(List.of(
                     () -> admin.put("/admin/movies/" + movieId, Multipart.data(data).withImage(POSTER)),
@@ -81,7 +83,9 @@ class ConcurrencyTest extends ApiTest {
             assertEveryReferenceResolves();
             admin.put("/admin/movies/" + movieId, Multipart.data(original)).expect(200);
         }
-        assertThat(app.imageFiles()).as("one movie, one poster").hasSize(1);
+        JsonNode movie = anonymous.get("/movies/" + movieId).expect(200).json();
+        assertThat(app.imageFiles()).as("only the files of the one movie").containsExactlyInAnyOrderElementsOf(
+                Stream.of("posterUrl", "posterThumbUrl").map(f -> app.imageFile(movie.path(f).asString())).distinct().toList());
     }
 
     private static void assertOnlyOneWins(Response save, int saved, Response delete) {
@@ -109,7 +113,7 @@ class ConcurrencyTest extends ApiTest {
         for (int round = 0; round < 2 * ROUNDS; round++) {
             Map<String, Object> data = movieData("Film", genreId, languageId);
             String id = createMovie(data).path("id").asString();
-            long delay = round * 1500L;
+            long delay = round * STEP_MICROS;
 
             List<Response> responses = concurrently(List.of(
                     () -> admin.put("/admin/movies/" + id, Multipart.data(data).withImage(POSTER)),

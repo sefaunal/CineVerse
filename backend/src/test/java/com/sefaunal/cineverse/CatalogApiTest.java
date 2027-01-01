@@ -37,7 +37,7 @@ class CatalogApiTest extends ApiTest {
         JsonNode movie = anonymous.get("/movies/" + id).expect(200).json();
 
         assertThat(movie.propertyNames()).containsExactlyInAnyOrder("id", "title", "description", "releaseDate",
-                "rating", "posterUrl", "theme", "genres", "languages", "trailerUrl", "actors");
+                "rating", "posterUrl", "posterThumbUrl", "theme", "genres", "languages", "trailerUrl", "actors");
         assertThat(movie.path("title").asString()).isEqualTo("Uzak Yol");
         assertThat(movie.path("description").asString()).isEqualTo("Uzun bir yolculuk");
         assertThat(movie.path("releaseDate").asString()).isEqualTo("1999-12-31");
@@ -48,12 +48,12 @@ class CatalogApiTest extends ApiTest {
         assertThat(movie.path("languages").toString())
                 .isEqualTo("[{\"id\":\"%s\",\"name\":\"Türkçe\"}]".formatted(languageId));
         JsonNode cast = movie.path("actors").path(0);
-        assertThat(cast.propertyNames()).containsExactlyInAnyOrder("id", "name", "gender", "photoUrl");
+        assertThat(cast.propertyNames()).containsExactlyInAnyOrder("id", "name", "gender", "photoUrl", "photoThumbUrl");
         assertThat(cast.path("id").asString()).isEqualTo(actorId);
 
         JsonNode card = anonymous.get("/movies").items().getFirst();
         assertThat(card.propertyNames()).containsExactlyInAnyOrder("id", "title", "description", "releaseDate",
-                "rating", "posterUrl", "theme", "genres", "languages");
+                "rating", "posterUrl", "posterThumbUrl", "theme", "genres", "languages");
         card.properties().forEach(field ->
                 assertThat(field.getValue()).as(field.getKey()).isEqualTo(movie.path(field.getKey())));
     }
